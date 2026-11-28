@@ -1,7 +1,7 @@
 package xyz.xenondevs.nova.world.block.tileentity.network.type.item.inventory.vanilla
 
-import xyz.xenondevs.nova.util.asBukkitMirror
 import net.minecraft.world.level.block.entity.BlockEntity
+import xyz.xenondevs.nova.util.asBukkitMirror
 import xyz.xenondevs.nova.util.unwrap
 import xyz.xenondevs.nova.world.block.tileentity.network.type.item.inventory.NetworkedInventory
 import java.util.*
@@ -57,7 +57,11 @@ internal open class NetworkedNMSInventory(
     }
     
     override fun canTake(slot: Int, amount: Int): Boolean {
-        return true
+        if (amount <= 0)
+            return false
+        
+        val current = container[slot]
+        return !current.isEmpty && current.count >= amount
     }
     
     override fun take(slot: Int, amount: Int) {

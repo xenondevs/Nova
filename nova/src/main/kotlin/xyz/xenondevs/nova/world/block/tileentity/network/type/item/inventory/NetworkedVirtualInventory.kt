@@ -22,10 +22,16 @@ open class NetworkedInvUIInventory(
     }
     
     override fun canTake(slot: Int, amount: Int): Boolean {
+        if (amount <= 0)
+            return false
+        
+        val itemStack = inventory.getUnsafeItem(slot) ?: return false
+        if (itemStack.amount < amount)
+            return false
+        
         if (inventory.preUpdateHandlers.isEmpty())
             return true
         
-        val itemStack = inventory.getUnsafeItem(slot) ?: return true
         val newAmount = itemStack.amount - amount
         val event = inventory.callPreUpdateEvent(
             updateReason,
@@ -34,7 +40,7 @@ open class NetworkedInvUIInventory(
             itemStack.clone().also { it.amount = newAmount }.takeUnlessEmpty()
         )
         
-        return !event.isCancelled && (event.newItem?.amount ?: 0) == newAmount
+        return !event.isCancelled
     }
     
     override fun take(slot: Int, amount: Int) {

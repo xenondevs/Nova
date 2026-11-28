@@ -59,12 +59,18 @@ internal class NetworkedMultiVirtualInventory(
     }
     
     override fun canTake(slot: Int, amount: Int): Boolean {
+        if (amount <= 0)
+            return false
+        
         val inv = inventoryBySlot[slot]
+        val invSlot = invSlotBySlot[slot]
+        val itemStack = inv.getUnsafeItem(invSlot) ?: return false
+        if (itemStack.amount < amount)
+            return false
+        
         if (inv.preUpdateHandlers.isEmpty())
             return true
-        val invSlot = invSlotBySlot[slot]
         
-        val itemStack = inv.getUnsafeItem(invSlot) ?: return true
         val newAmount = itemStack.amount - amount
         val event = inv.callPreUpdateEvent(
             UPDATE_REASON,
@@ -73,7 +79,7 @@ internal class NetworkedMultiVirtualInventory(
             itemStack.clone().also { it.amount = newAmount }.takeUnlessEmpty()
         )
         
-        return !event.isCancelled && (event.newItem?.amount ?: 0) == newAmount
+        return !event.isCancelled
     }
     
     override fun take(slot: Int, amount: Int) {

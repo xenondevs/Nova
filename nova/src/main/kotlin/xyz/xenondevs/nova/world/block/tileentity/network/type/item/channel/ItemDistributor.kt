@@ -211,6 +211,9 @@ internal class ItemDistributor(
                 continue
             
             val transferred = idealAmount - consumer.inventory.add(itemStack, idealAmount)
+            if (transferred <= 0)
+                continue
+            
             provider.inventory.take(slot, transferred)
             itemStack.amount -= transferred
             transfersLeft -= transferred
