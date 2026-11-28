@@ -9,9 +9,19 @@ import xyz.xenondevs.nova.world.block.tileentity.network.type.item.ItemNetwork.C
 import xyz.xenondevs.nova.world.block.tileentity.network.type.item.channel.FilteredNetworkedInventory
 import xyz.xenondevs.nova.world.block.tileentity.network.type.item.channel.RoundRobinCounter
 import xyz.xenondevs.nova.world.block.tileentity.network.type.item.inventory.NetworkedInventory
+import xyz.xenondevs.nova.world.block.tileentity.network.type.item.inventory.NetworkedMultiVirtualInventory
+import xyz.xenondevs.nova.world.block.tileentity.network.type.item.inventory.NetworkedVirtualInventory
+
+private class SnapshotSlice(
+    val source: Array<ItemStack>,
+    val destination: Array<ItemStack>,
+    val offset: Int
+)
 
 internal class ItemNetworkGroup(data: NetworkGroupData<ItemNetwork>) : NetworkGroup<ItemNetwork>, NetworkGroupData<ItemNetwork> by data {
     
+    private val backingSnapshots = HashMap<NetworkedInventory, Array<ItemStack>>()
+    private val multiSnapshotSlices = ArrayList<SnapshotSlice>()
     private val providerSnapshots = HashMap<NetworkedInventory, Array<ItemStack>>()
     private val filteredProviderSnapshots = HashMap<FilteredNetworkedInventory, Array<ItemStack>>()
     private var hasSnapshot = false
@@ -29,8 +39,20 @@ internal class ItemNetworkGroup(data: NetworkGroupData<ItemNetwork>) : NetworkGr
                     if (provider in providerSnapshots)
                         continue
                     
-                    val arr = Array(provider.size) { ItemStack.empty() }
-                    providerSnapshots[provider] = arr
+                    if (provider is NetworkedMultiVirtualInventory) {
+                        val arr = Array(provider.size) { ItemStack.empty() }
+                        var offset = 0
+                        for ([inv, conType] in provider.inventories) {
+                            if (conType.extract) {
+                                val backing = backingSnapshots.getOrPut(NetworkedVirtualInventory(inv)) { Array(inv.size) { ItemStack.empty() } }
+                                multiSnapshotSlices += SnapshotSlice(backing, arr, offset)
+                            }
+                            offset += inv.size
+                        }
+                        providerSnapshots[provider] = arr
+                    } else {
+                        providerSnapshots[provider] = backingSnapshots.getOrPut(provider) { Array(provider.size) { ItemStack.empty() } }
+                    }
                 }
                 for (filteredProvider in distributor.filteredProviders) {
                     if (filteredProvider in filteredProviderSnapshots)
@@ -83,8 +105,12 @@ internal class ItemNetworkGroup(data: NetworkGroupData<ItemNetwork>) : NetworkGr
     }
     
     private fun takeSnapshot() {
-        for ([provider, snapshot] in providerSnapshots) {
+        for ([provider, snapshot] in backingSnapshots) {
             provider.copyContents(snapshot)
+        }
+        
+        for ((source, destination, offset) in multiSnapshotSlices) {
+            source.copyInto(destination, offset)
         }
         
         for ([provider, snapshot] in filteredProviderSnapshots) {
