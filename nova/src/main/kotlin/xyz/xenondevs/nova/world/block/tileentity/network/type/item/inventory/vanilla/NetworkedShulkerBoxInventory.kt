@@ -12,7 +12,7 @@ internal class NetworkedShulkerBoxInventory(
     
     override fun add(itemStack: ItemStack, amount: Int): Int {
         if (itemStack.itemType in ItemTypeTags.SHULKER_BOXES)
-            return itemStack.amount
+            return amount
         
         return super.add(itemStack, amount)
     }
