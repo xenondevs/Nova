@@ -54,9 +54,9 @@ interface BlockBehavior : BlockBehaviorHolder {
     
     /**
      * Uses the block of [state] at [block] by itself, without using an item.
-     * 
+     *
      * This function is only called if all [useItemOn] calls return [InteractionResult.Pass].
-     * 
+     *
      * Returning a result with [InteractionResult.Success.wasItemInteraction] not allowed.
      * For that, use [useItemOn] instead.
      */
@@ -64,7 +64,7 @@ interface BlockBehavior : BlockBehaviorHolder {
     
     /**
      * Uses an item on the block of [state] at [block].
-     * 
+     *
      * If all behaviors return [InteractionResult.Pass], [use] will be called.
      */
     fun useItemOn(block: Block, state: NovaBlockState, ctx: Context<BlockInteract>): InteractionResult = InteractionResult.Pass
@@ -128,13 +128,11 @@ interface BlockBehavior : BlockBehaviorHolder {
     
     /**
      * Retrieves the amount of experience that would be dropped when breaking a block of [state] at [block] with the given [ctx].
-     * Handlers should check [BlockBreak.BLOCK_EXP_DROPS].
      */
     fun getExp(block: Block, state: NovaBlockState, ctx: Context<BlockBreak>): Int = 0
     
     /**
      * Retrieves the items that would be dropped when breaking a block of [state] at [block] with the given [ctx].
-     * Handlers should check [BlockBreak.BLOCK_DROPS] and [BlockBreak.BLOCK_STORAGE_DROPS].
      */
     fun getDrops(block: Block, state: NovaBlockState, ctx: Context<BlockBreak>): List<ItemStack> = emptyList()
     

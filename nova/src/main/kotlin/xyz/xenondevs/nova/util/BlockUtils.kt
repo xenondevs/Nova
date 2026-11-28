@@ -65,9 +65,6 @@ import xyz.xenondevs.nova.util.item.takeUnlessEmpty
 import xyz.xenondevs.nova.util.particle.block
 import xyz.xenondevs.nova.util.particle.particle
 import xyz.xenondevs.nova.world.block.NovaBlockState
-import xyz.xenondevs.nova.world.block.blockType
-import xyz.xenondevs.nova.world.block.isNova
-import xyz.xenondevs.nova.world.block.logic.`break`.BlockBreaking
 import xyz.xenondevs.nova.world.block.logic.sound.SoundEngine
 import xyz.xenondevs.nova.world.block.novaBlock
 import xyz.xenondevs.nova.world.block.sound.SoundGroup
@@ -191,12 +188,7 @@ fun Block.spawnExpOrb(exp: Int, location: Location = this.location.add(.5, .5, .
  * A different number will cause the breaking texture to disappear.
  */
 fun Block.setBreakStage(entityId: Int, stage: Int) {
-    val type = blockType
-    if (type.isNova) {
-        BlockBreaking.setBreakStage(this, entityId, stage)
-    } else {
-        broadcastDestructionStage(entityId, stage)
-    }
+    world.serverLevel.destroyBlockProgress(entityId, nmsPos, stage)
 }
 
 /**
@@ -387,9 +379,12 @@ object BlockUtils {
             val blockState = ctx[BlockBreak.BLOCK_STATE]
             if (blockState is NovaBlockState) {
                 val novaBlock = blockState.novaBlock
-                val drops = novaBlock.getDrops(block, blockState, ctx)
                 val level = block.world.serverLevel
                 val pos = block.nmsPos
+                
+                val storageDrops = if (ctx[BlockBreak.BLOCK_STORAGE_DROPS])
+                    ctx[BlockBreak.TILE_ENTITY_NOVA]?.getStorageDrops(ctx) ?: emptyList()
+                else emptyList()
                 
                 if (ctx[BlockBreak.BLOCK_BREAK_EFFECTS]) {
                     playBreakEffects(
@@ -399,8 +394,12 @@ object BlockUtils {
                     )
                 }
                 
-                level.setBlock(pos, level.getFluidState(pos).createLegacyBlock(), ctx[BlockBreak.BLOCK_UPDATE_FLAGS].value)
-                return@exec drops
+                level.setBlock(
+                    pos,
+                    level.getFluidState(pos).createLegacyBlock(),
+                    ctx[BlockBreak.BLOCK_UPDATE_FLAGS].value or MojangBlock.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
+                )
+                return@exec novaBlock.getDrops(block, blockState, ctx) + storageDrops
             } else {
                 return@exec breakVanillaBlock(
                     block,
@@ -529,8 +528,13 @@ object BlockUtils {
         if (CustomItemServiceManager.getBlockType(pos) != null)
             return CustomItemServiceManager.getDrops(pos, tool) ?: emptyList()
         
-        if (state is NovaBlockState)
-            return state.novaBlock.getDrops(pos, state, ctx)
+        if (state is NovaBlockState) {
+            return buildList {
+                addAll(state.novaBlock.getDrops(pos, state, ctx))
+                if (ctx[BlockBreak.BLOCK_STORAGE_DROPS])
+                    ctx[BlockBreak.TILE_ENTITY_NOVA]?.let { addAll(it.getStorageDrops(ctx)) }
+            }
+        }
         
         val drops = ArrayList<ItemStack>()
         if (ctx[BlockBreak.BLOCK_STORAGE_DROPS]) {

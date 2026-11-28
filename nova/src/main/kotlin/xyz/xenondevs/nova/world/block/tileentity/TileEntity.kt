@@ -204,34 +204,32 @@ abstract class TileEntity(
     }
     
     /**
-     * Gets a list of [ItemStacks][ItemStack] to be dropped when this [TileEntity] is destroyed.
+     * Returns the block item(s) representing this [TileEntity] itself when broken
+     * (by default, its block item with [persistentData] attached).
      * Requires the [TileEntityDrops] behavior on the block in order to be called.
      */
-    open fun getDrops(includeSelf: Boolean): List<ItemStack> {
-        val drops = ArrayList<ItemStack>()
-        if (includeSelf) {
-            saveData()
-            
-            val item = blockType.itemTypeOrNull?.createItemStack()
-            if (item != null) {
-                if (persistentData.isNotEmpty()) {
-                    item.storeData(TILE_ENTITY_DATA_KEY, persistentData)
-                }
-                
-                drops += item
-            }
-        }
-        
-        for (dropProvider in dropProviders)
-            drops += dropProvider()
-        
-        return drops
+    open fun getBlockDrops(ctx: Context<BlockBreak>): List<ItemStack> {
+        saveData()
+        val item = blockType.itemTypeOrNull?.createItemStack()
+            ?: return emptyList()
+        if (persistentData.isNotEmpty())
+            item.storeData(TILE_ENTITY_DATA_KEY, persistentData)
+        return listOf(item)
     }
     
     /**
-     * Gets the amount of exp to be dropped when this [TileEntity] is destroyed.
+     * Returns items stored inside this [TileEntity] (inventories, upgrades, etc.)
+     * that spill when the block entity is removed, regardless of game mode or tool.
+     * (Defaults to [registered dropProviders][dropProvider])
      */
-    open fun getExp(): Int = 0
+    open fun getStorageDrops(ctx: Context<BlockBreak>): List<ItemStack> =
+        dropProviders.flatMap { it() }
+    
+    /**
+     * Gets the amount of exp to be dropped when this [TileEntity] is destroyed.
+     * Requires the [TileEntityDrops] behavior on the block in order to be called.
+     */
+    open fun getExp(ctx: Context<BlockBreak>): Int = 0
     
     /**
      * Called to save all data using the [storeData] method.
@@ -269,7 +267,7 @@ abstract class TileEntity(
     }
     
     /**
-     * Registers a new drop provider that will be called during [TileEntity.getDrops] when this [TileEntity] is destroyed.
+     * Registers a new drop provider that will be called during [TileEntity.getStorageDrops] when this [TileEntity] is destroyed.
      */
     fun dropProvider(provider: () -> Collection<ItemStack>) {
         dropProviders += provider

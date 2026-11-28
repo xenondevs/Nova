@@ -4,6 +4,11 @@
   "package": "xyz.xenondevs.nova.mixin",
   "mixins": [
     "addon.classloader.PaperPluginInstanceManagerMixin",
+    "block.breakactionevent.ServerPlayerGameModeMixin",
+    "block.breaking.BlockBehaviourMixin",
+    "block.breaking.BlockMixin",
+    "block.breaking.ServerLevelMixin",
+    "block.breaking.ServerPlayerGameModeMixin",
     "block.bukkit.CraftBlockDataMixin",
     "block.bukkit.CraftBlockStateMixin",
     "block.bukkit.CraftBlockStatesMixin",

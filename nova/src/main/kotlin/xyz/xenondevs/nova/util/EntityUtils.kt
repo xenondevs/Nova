@@ -36,7 +36,7 @@ import org.joml.primitives.Rayd
 import xyz.xenondevs.commons.collections.mapToSet
 import xyz.xenondevs.commons.math.insecureRandomUuid
 import xyz.xenondevs.nova.util.data.NBTUtils
-import xyz.xenondevs.nova.world.block.logic.`break`.BlockBreaking
+import xyz.xenondevs.nova.world.block.logic.breaking.BlockBreaking
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.*
@@ -54,7 +54,7 @@ import org.bukkit.inventory.EquipmentSlot as BukkitEquipmentSlot
  * Between 0 and 1 or null if the player is not breaking a block at the moment.
  */
 val BukkitPlayer.destroyProgress: Double?
-    get() = BlockBreaking.getBreaker(this)?.progress?.coerceAtMost(1.0)
+    get() = BlockBreaking.getDestroyProgress(this)
 
 /**
  * Damages the item in the [entity's][BukkitLivingEntity] main hand by [damage] amount
@@ -186,7 +186,7 @@ object EntityUtils {
     /**
      * Spawns an [BukkitEntity] based on serialized [data] and a [location], skipping
      * all entities whose [EntityType] or their passengers are in the [disallowedEntityTypes] set.
-     * 
+     *
      * @param disallowedEntityTypes A set of [EntityType]s that should not be spawned.
      * @param nbtModifier Called before the [BukkitEntity] gets spawned into the world to allow nbt modifications.
      */

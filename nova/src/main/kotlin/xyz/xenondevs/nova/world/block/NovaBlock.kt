@@ -27,6 +27,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.material.FluidState
 import net.minecraft.world.level.material.Fluids
 import net.minecraft.world.level.redstone.Orientation
+import net.minecraft.world.level.storage.loot.LootParams
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.Shapes
@@ -61,6 +63,7 @@ import xyz.xenondevs.nova.registry.RegistryEntry
 import xyz.xenondevs.nova.registry.bootstrapFlatMap
 import xyz.xenondevs.nova.resources.builder.layout.block.BlockSelectorScope
 import xyz.xenondevs.nova.resources.lookup.ResourceLookups
+import xyz.xenondevs.nova.util.BlockUtils
 import xyz.xenondevs.nova.util.asBukkitCopy
 import xyz.xenondevs.nova.util.blockFace
 import xyz.xenondevs.nova.util.bukkitBlockData
@@ -559,7 +562,7 @@ internal open class NovaBlock(
     ) {
         val block = nmsPos.toBlock(nmsLevel.world)
         val blockState = NovaBlockStateImpl(nmsBlockState)
-        val ctx = ImplicitIntentions.BLOCK_BREAK.getOrNull() // TODO: also look for block place implicit intention as that can cause replacement -> break
+        val ctx = ImplicitIntentions.BLOCK_BREAK.getOrNull()?.takeIf { it[BlockBreak.BLOCK] == block } // TODO: also look for block place implicit intention as that can cause replacement -> break
             ?: Context.intention(BlockBreak)
                 .param(BlockBreak.BLOCK, block)
                 .param(BlockBreak.BLOCK_STATE, blockState)
@@ -703,6 +706,45 @@ internal open class NovaBlock(
         }
     }
     
+    override fun spawnDestroyByEntityParticles(
+        nmsLevel: Level,
+        nmsEntity: NmsEntity?,
+        nmsPos: NmsBlockPos,
+        nmsBlockState: NmsBlockState
+    ) {
+        val block = nmsPos.toBlock(nmsLevel.world)
+        val blockState = NovaBlockStateImpl(nmsBlockState)
+        val excludedPlayer = if (nmsEntity is NmsPlayer && nmsEntity.abilities.instabuild)
+            nmsEntity.bukkitEntity as? Player
+        else null
+        BlockUtils.playBreakEffects(blockState, block, excludedPlayer)
+    }
+    
+    override fun getDrops(nmsBlockState: NmsBlockState, params: LootParams.Builder): MutableList<NmsItemStack> {
+        val nmsLevel = params.level
+        val origin = params.getParameter(LootContextParams.ORIGIN)
+        val nmsPos = NmsBlockPos.containing(origin)
+        val block = nmsPos.toBlock(nmsLevel.world)
+        val blockState = NovaBlockStateImpl(nmsBlockState)
+        
+        val ctx = ImplicitIntentions.BLOCK_BREAK.getOrNull()?.takeIf { it[BlockBreak.BLOCK] == block } ?: run {
+            val tool = (params.getOptionalParameter(LootContextParams.TOOL) as? NmsItemStack)?.asBukkitCopy()
+            val entity = params.getOptionalParameter(LootContextParams.THIS_ENTITY)?.bukkitEntity
+            val blockEntity = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) as? NovaTileEntityProxy
+            Context.intention(BlockBreak)
+                .param(BlockBreak.BLOCK, block)
+                .param(BlockBreak.BLOCK_STATE, blockState)
+                .param(BlockBreak.SOURCE_ENTITY, entity)
+                .param(BlockBreak.TOOL_ITEM_STACK, tool)
+                .param(BlockBreak.HELD_ITEM_STACK, tool)
+                .param(BlockBreak.TILE_ENTITY_NOVA, blockEntity?.tileEntity)
+                .build()
+        }
+        
+        return getDrops(block, blockState, ctx)
+            .mapTo(ArrayList()) { it.unwrap().copy() }
+    }
+    
     /**
      * Retrieves the items that would be dropped when breaking a block of [state] at [pos] with the given [ctx].
      */
@@ -711,6 +753,8 @@ internal open class NovaBlock(
         state: NovaBlockState,
         ctx: Context<BlockBreak>
     ): List<ItemStack> = runSafely("get drops", emptyList()) {
+        if (!ctx[BlockBreak.BLOCK_DROPS])
+            return emptyList()
         return behaviors.flatMap { it.getDrops(block, state, ctx) }
     }
     
@@ -723,7 +767,7 @@ internal open class NovaBlock(
     ): Int {
         val block = nmsPos.toBlock(nmsLevel.world)
         val blockState = NovaBlockStateImpl(nmsBlockState)
-        val ctx = ImplicitIntentions.BLOCK_BREAK.getOrNull()
+        val ctx = ImplicitIntentions.BLOCK_BREAK.getOrNull()?.takeIf { it[BlockBreak.BLOCK] == block }
             ?: Context.intention(BlockBreak)
                 .param(BlockBreak.BLOCK, block)
                 .param(BlockBreak.BLOCK_STATE, blockState)
@@ -742,6 +786,8 @@ internal open class NovaBlock(
         state: NovaBlockState,
         ctx: Context<BlockBreak>
     ): Int = runSafely("get exp", 0) {
+        if (!ctx[BlockBreak.BLOCK_EXP_DROPS])
+            return 0
         return behaviors.sumOf { it.getExp(block, state, ctx) }
     }
     

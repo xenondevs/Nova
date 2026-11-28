@@ -4,6 +4,7 @@ package xyz.xenondevs.nova.context.intention
 
 import io.papermc.paper.datacomponent.DataComponentTypes
 import org.bukkit.GameMode
+import org.bukkit.GameRules
 import org.bukkit.Location
 import org.bukkit.OfflinePlayer
 import org.bukkit.World
@@ -210,9 +211,7 @@ object BlockBreak : AbstractContextIntention<BlockBreak>() {
     val HELD_HAND = addDefaultingParamType(default = EquipmentSlot.HAND, validate = EquipmentSlot::isHand)
     
     /**
-     * The [ItemStack] used as the breaking tool for drops, experience, and protection checks.
-     * This may differ from [HELD_ITEM_STACK] for a programmatic break; it is autofilled from
-     * the held item only when that item has a tool component.
+     * The [ItemStack] used as the tool to break the block, if any.
      * Defaults to [ItemStack.empty].
      */
     val TOOL_ITEM_STACK = addDefaultingParamType(default = ItemStack.empty(), copy = ItemStack::clone)
@@ -293,9 +292,10 @@ object BlockBreak : AbstractContextIntention<BlockBreak>() {
         
         addAutofiller(TOOL_ITEM_STACK, Autofiller.from(HELD_ITEM_STACK) { if (it.hasData(DataComponentTypes.TOOL)) it else null })
         
-        addAutofiller(BLOCK_DROPS, Autofiller.from(BLOCK, TOOL_ITEM_STACK, SOURCE_PLAYER) { block, tool, player -> player.gameMode != GameMode.CREATIVE && block.isPreferredTool(tool) })
-        addAutofiller(BLOCK_DROPS, Autofiller.from(BLOCK, SOURCE_PLAYER) { block, player -> player.gameMode != GameMode.CREATIVE && block.isPreferredTool(ItemStack.empty()) })
-        addAutofiller(BLOCK_DROPS, Autofiller.from(BLOCK) { block -> block.isPreferredTool(ItemStack.empty()) })
+        addAutofiller(BLOCK_DROPS, Autofiller.from(BLOCK, TOOL_ITEM_STACK, SOURCE_PLAYER) { block, tool, player -> block.dropsEnabled && player.gameMode != GameMode.CREATIVE && block.isPreferredTool(tool) })
+        addAutofiller(BLOCK_DROPS, Autofiller.from(BLOCK, SOURCE_PLAYER) { block, player -> block.dropsEnabled && player.gameMode != GameMode.CREATIVE && block.isPreferredTool(ItemStack.empty()) })
+        addAutofiller(BLOCK_DROPS, Autofiller.from(BLOCK, TOOL_ITEM_STACK) { block, tool -> block.dropsEnabled && block.isPreferredTool(tool) })
+        addAutofiller(BLOCK_DROPS, Autofiller.from(BLOCK) { block -> block.dropsEnabled && block.isPreferredTool(ItemStack.empty()) })
         
         addAutofiller(BLOCK_EXP_DROPS, Autofiller.from(BLOCK_DROPS) { it })
         
@@ -303,3 +303,6 @@ object BlockBreak : AbstractContextIntention<BlockBreak>() {
     }
     
 }
+
+private val Block.dropsEnabled: Boolean
+    get() = world.getGameRuleValue(GameRules.BLOCK_DROPS)

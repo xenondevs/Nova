@@ -1,7 +1,5 @@
 package xyz.xenondevs.nova.world.block.behavior
 
-import xyz.xenondevs.nova.world.*
-
 import org.bukkit.block.Block
 import org.bukkit.inventory.ItemStack
 import xyz.xenondevs.nova.context.Context
@@ -20,8 +18,6 @@ import xyz.xenondevs.nova.world.block.itemTypeOrNull
 object BlockDrops : BlockBehavior {
     
     override fun getDrops(block: Block, state: NovaBlockState, ctx: Context<BlockBreak>): List<ItemStack> {
-        if (!ctx[BlockBreak.BLOCK_DROPS])
-            return emptyList()
         return state.blockType.itemTypeOrNull?.createItemStack()?.let(::listOf) ?: emptyList()
     }
     

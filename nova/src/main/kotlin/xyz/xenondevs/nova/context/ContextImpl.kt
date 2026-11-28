@@ -21,6 +21,7 @@ internal class ContextImpl<I : ContextIntention<I>> private constructor(
     private fun <V : Any> getParam(paramType: ContextParamType<V, I>): V? =
         params.getOrNull(paramType.id) as V?
     
+    @Deprecated("Parameter preserval is unintuitive and unpredictable. Construct a fresh Context.Builder instead.")
     override fun toBuilder(): Context.Builder<I> =
         Builder(intention, explicitParams.copyOf(intention.paramTypes.size))
     

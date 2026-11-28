@@ -27,7 +27,7 @@ interface Context<I : ContextIntention<I>> {
     
     /**
      * Returns the value of the given [paramType].
-     * 
+     *
      * @throws IllegalArgumentException If [paramType] is not a required param type of [intention].
      */
     operator fun <V : Any> get(paramType: RequiredContextParamType<V, I>): V
@@ -35,6 +35,7 @@ interface Context<I : ContextIntention<I>> {
     /**
      * Creates a context builder that is initialized with the explicitly defined parameters of this context.
      */
+    @Deprecated("Parameter preserval is unintuitive and unpredictable. Construct a fresh Context.Builder instead.")
     fun toBuilder(): Builder<I>
     
     /**

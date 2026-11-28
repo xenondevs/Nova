@@ -106,10 +106,6 @@ waila:
   blacklisted_blocks: [ ]
 
 world:
-  # Settings affecting block breaking.
-  block_breaking:
-    # The block break cooldown, in ticks.
-    break_cooldown: 5
   format:
     # The compression algorithm used (none, deflate, lz4, zstd)
     compression: zstd

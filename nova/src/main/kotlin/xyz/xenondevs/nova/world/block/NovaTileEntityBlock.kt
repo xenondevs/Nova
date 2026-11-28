@@ -7,6 +7,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.Style
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.world.Containers
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.EntityBlock
 import net.minecraft.world.level.block.entity.BlockEntity
@@ -41,6 +42,7 @@ import xyz.xenondevs.nova.util.getOrNull
 import xyz.xenondevs.nova.util.levelChunk
 import xyz.xenondevs.nova.util.registerEvents
 import xyz.xenondevs.nova.util.toBlock
+import xyz.xenondevs.nova.util.unwrap
 import xyz.xenondevs.nova.world.block.behavior.BlockBehavior
 import xyz.xenondevs.nova.world.block.sound.SoundGroup
 import xyz.xenondevs.nova.world.block.state.property.BlockStateProperty
@@ -127,11 +129,12 @@ internal class NovaTileEntityBlock(
         val tileEntity = tileEntityProxy?.tileEntity
         
         // TODO: also look for block place implicit intention as that can cause replacement -> break
-        val ctx = (ImplicitIntentions.BLOCK_BREAK.getOrNull()?.toBuilder() ?: Context.intention(BlockBreak))
-            .param(BlockBreak.BLOCK, block)
-            .param(BlockBreak.BLOCK_STATE, blockState)
-            .param(BlockBreak.TILE_ENTITY_NOVA, tileEntity)
-            .build()
+        val ctx = ImplicitIntentions.BLOCK_BREAK.getOrNull()?.takeIf { it[BlockBreak.BLOCK] == block }
+            ?: Context.intention(BlockBreak)
+                .param(BlockBreak.BLOCK, block)
+                .param(BlockBreak.BLOCK_STATE, blockState)
+                .param(BlockBreak.TILE_ENTITY_NOVA, tileEntity)
+                .build()
         
         handleBreak(block, blockState, ctx)
         runSafely("handle tile entity break") {
@@ -221,6 +224,26 @@ internal class NovaTileEntityProxy(
         tileEntity.isTicking = true
         runSafely("enable tile entity ticking") {
             tileEntity.handleEnableTicking()
+        }
+    }
+    
+    override fun preRemoveSideEffects(pos: BlockPos, state: BlockState) {
+        val level = level ?: return
+        val tileEntity = tileEntity ?: return
+        val block = pos.toBlock(level.world)
+        val ctx = ImplicitIntentions.BLOCK_BREAK.getOrNull()?.takeIf { it[BlockBreak.BLOCK] == block }
+            ?: Context.intention(BlockBreak)
+                .param(BlockBreak.BLOCK, block)
+                .param(BlockBreak.BLOCK_STATE, tileEntity.blockState)
+                .param(BlockBreak.TILE_ENTITY_NOVA, tileEntity)
+                .build()
+        if (!ctx[BlockBreak.BLOCK_STORAGE_DROPS])
+            return
+        
+        runSafely("drop tile entity storage") {
+            for (item in tileEntity.getStorageDrops(ctx)) {
+                Containers.dropItemStack(level, pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble(), item.unwrap().copy())
+            }
         }
     }
     
