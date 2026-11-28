@@ -27,10 +27,7 @@ import xyz.xenondevs.nova.network.event.clientbound.ClientboundGameEventPacketEv
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundHelloPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundInitializeBorderPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundKeepAlivePacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundLevelChunkWithLightPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundLevelEventPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundLevelParticlesPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundLightUpdatePacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundLoginCompressionPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundLowDiskSpaceWarningPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundMerchantOffersPacketEvent
@@ -38,9 +35,7 @@ import xyz.xenondevs.nova.network.event.clientbound.ClientboundMountScreenOpenPa
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundMoveEntityPosPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundMoveEntityPosRotPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundMoveEntityRotPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundOpenBookPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundOpenScreenPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundOpenSignEditorPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundPingPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundPlayerAbilitiesPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundPlayerCombatEndPacketEvent
@@ -48,7 +43,6 @@ import xyz.xenondevs.nova.network.event.clientbound.ClientboundPlayerCombatEnter
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundPlayerInfoUpdatePacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundPlayerLookAtPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundProjectilePowerPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundRemoveEntitiesPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundResetChatPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundRotateHeadPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundSectionBlocksUpdatePacketEvent
@@ -76,14 +70,10 @@ import xyz.xenondevs.nova.network.event.clientbound.ClientboundStartConfiguratio
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundStopSoundPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundTagQueryPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundTakeItemEntityPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundUpdateAdvancementsPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundUpdateAttributesPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundUpdateMobEffectPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundUpdateTagsPacketEvent
-import xyz.xenondevs.nova.network.event.serverbound.ServerboundAcceptTeleportationPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundBlockEntityTagQueryPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundClientCommandPacketEvent
-import xyz.xenondevs.nova.network.event.serverbound.ServerboundCommandSuggestionPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundConfigurationAcknowledgedPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundContainerClosePacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundEntityTagQueryPacketEvent
@@ -112,31 +102,36 @@ import xyz.xenondevs.nova.network.event.serverbound.ServerboundSetCommandBlockPa
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundSetCommandMinecartPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundSetJigsawBlockPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundSetStructureBlockPacketEvent
-import xyz.xenondevs.nova.network.event.serverbound.ServerboundSignUpdatePacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundStatusRequestPacketEvent
-import xyz.xenondevs.nova.network.event.serverbound.ServerboundPunchPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundTeleportToEntityPacketEvent
-import xyz.xenondevs.nova.network.event.serverbound.ServerboundUseItemOnPacketEvent
-import xyz.xenondevs.nova.network.event.serverbound.ServerboundUseItemPacketEvent
 import java.lang.invoke.MethodHandle
 import java.lang.invoke.MethodHandles
+import java.lang.invoke.MethodType
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import kotlin.reflect.KClass
 import net.minecraft.network.PacketListener as MojangPacketListener
 
-private data class Listener(val handle: MethodHandle, val priority: EventPriority, val ignoreIfCancelled: Boolean)
+private class Listener(
+    val instance: PacketListener,
+    val handle: MethodHandle,
+    val priority: EventPriority,
+    val ignoreIfCancelled: Boolean
+)
+
+private class EventDispatcher(
+    val constructor: (Player?, Packet<*>) -> PacketEvent<Packet<*>>?,
+    val listeners: List<Listener>
+)
 
 internal object PacketEventManager {
     
     private val LOCK = ReentrantLock()
     
-    private val eventTypes = HashMap<KClass<out Packet<*>>, KClass<out PacketEvent<*>>>()
-    private val eventConstructors = HashMap<KClass<out Packet<*>>, (Packet<*>) -> PacketEvent<Packet<*>>>()
-    private val playerEventConstructors = HashMap<KClass<out Packet<*>>, (Player, Packet<*>) -> PlayerPacketEvent<Packet<*>>>()
+    private val packetClasses = HashMap<Class<out PacketEvent<*>>, Class<out Packet<*>>>()
+    private val eventConstructors = HashMap<Class<out Packet<*>>, (Player?, Packet<*>) -> PacketEvent<Packet<*>>?>()
     
-    private val listeners = HashMap<KClass<out PacketEvent<*>>, MutableList<Listener>>()
-    private val listenerInstances = HashMap<Any, List<Listener>>()
+    @Volatile
+    private var dispatchers: Map<Class<out Packet<*>>, EventDispatcher> = emptyMap()
     
     init {
         // generated events for all record-based packets
@@ -245,37 +240,33 @@ internal object PacketEventManager {
     }
     
     internal inline fun <reified P : Packet<*>, reified E : PacketEvent<P>> registerEventType(noinline constructor: (P) -> E) {
-        eventTypes[P::class] = E::class
-        eventConstructors[P::class] = constructor as (Packet<*>) -> PacketEvent<Packet<*>>
+        packetClasses[E::class.java] = P::class.java
+        eventConstructors[P::class.java] = { _, packet -> constructor(packet as P) as PacketEvent<Packet<*>> }
     }
     
     internal inline fun <reified P : Packet<*>, reified E : PlayerPacketEvent<P>> registerPlayerEventType(noinline constructor: (Player, P) -> E) {
-        eventTypes[P::class] = E::class
-        playerEventConstructors[P::class] = constructor as (Player, Packet<*>) -> PlayerPacketEvent<Packet<*>>
-    }
-    
-    fun <T : MojangPacketListener, P : Packet<in T>> createAndCallEvent(player: Player?, packet: P): PacketEvent<P>? = LOCK.withLock {
-        val packetClass = packet::class
-        
-        val packetEventClass = eventTypes[packetClass]
-        if (packetEventClass != null && listeners[packetEventClass] != null) {
-            val event = playerEventConstructors[packetClass]?.invoke(player ?: return null, packet)
-                ?: eventConstructors[packetClass]?.invoke(packet)
-                ?: return null
-            
-            callEvent(event)
-            
-            return event as PacketEvent<P>
+        packetClasses[E::class.java] = P::class.java
+        eventConstructors[P::class.java] = { player, packet ->
+            if (player != null)
+                constructor(player, packet as P) as PacketEvent<Packet<*>>
+            else null
         }
-        
-        return null
     }
     
-    private fun callEvent(event: PacketEvent<*>) {
-        listeners[event::class]?.forEach { (handle, ignoreIfCancelled) ->
+    fun <T : MojangPacketListener, P : Packet<in T>> createAndCallEvent(player: Player?, packet: P): PacketEvent<P>? {
+        val (constructor, listeners) = dispatchers[packet.javaClass]
+            ?: return null
+        val event = constructor(player, packet)
+            ?: return null
+        callEvent(event, listeners)
+        return event as PacketEvent<P>
+    }
+    
+    private fun callEvent(event: PacketEvent<*>, eventListeners: List<Listener>) {
+        for ((handle, ignoreIfCancelled) in eventListeners) {
             if (!ignoreIfCancelled || !event.isCancelled) {
                 try {
-                    handle.invoke(event)
+                    handle.invokeExact(event)
                 } catch (t: Throwable) {
                     t.printStackTrace()
                 }
@@ -284,44 +275,46 @@ internal object PacketEventManager {
     }
     
     fun registerListener(listener: PacketListener): Unit = LOCK.withLock {
-        val instanceListeners = ArrayList<Listener>()
+        val newDispatchers = HashMap(dispatchers)
         
-        listener::class.java.declaredMethods.forEach { method ->
-            if (method.isAnnotationPresent(PacketHandler::class.java) && method.parameters.size == 1) {
-                val param = method.parameters.first().type.kotlin
-                if (param in eventTypes.values) {
-                    param as KClass<out PacketEvent<*>>
-                    method.isAccessible = true
-                    
-                    val priority = method.getAnnotation(PacketHandler::class.java).priority
-                    val ignoreIfCancelled = method.getAnnotation(PacketHandler::class.java).ignoreIfCancelled
-                    
-                    val methodHandle = MethodHandles.lookup().unreflect(method).bindTo(listener)
-                    val listener = Listener(methodHandle, priority, ignoreIfCancelled)
-                    instanceListeners += listener
-                    
-                    val list = listeners[param]?.let(::ArrayList) ?: ArrayList()
-                    list += listener
-                    list.sortBy { it.priority }
-                    
-                    listeners[param] = list
-                }
-            }
+        for (method in listener::class.java.declaredMethods) {
+            if (method.parameterCount != 1)
+                continue
+            val annotation = method.getAnnotation(PacketHandler::class.java)
+                ?: continue
+            val packetClass = packetClasses[method.parameterTypes[0]]
+                ?: continue
+            val constructor = eventConstructors[packetClass]
+                ?: continue
+            
+            method.isAccessible = true
+            
+            val listeners = newDispatchers[packetClass]?.listeners?.toMutableList() ?: ArrayList()
+            listeners += Listener(
+                listener,
+                MethodHandles.lookup()
+                    .unreflect(method)
+                    .bindTo(listener)
+                    .asType(MethodType.methodType(Void.TYPE, PacketEvent::class.java)),
+                annotation.priority,
+                annotation.ignoreIfCancelled
+            )
+            listeners.sortBy { it.priority }
+            
+            newDispatchers[packetClass] = EventDispatcher(constructor, listeners)
         }
         
-        if (instanceListeners.isNotEmpty())
-            listenerInstances[listener] = instanceListeners
+        dispatchers = newDispatchers
     }
     
     fun unregisterListener(listener: PacketListener): Unit = LOCK.withLock {
-        val toRemove = listenerInstances[listener]?.toHashSet() ?: return
-        
-        listeners.entries.removeIf { [_, list] ->
-            list.removeIf { it in toRemove }
-            return@removeIf list.isEmpty()
+        val newDispatchers = HashMap.newHashMap<Class<out Packet<*>>, EventDispatcher>(dispatchers.size)
+        for ([packetClass, dispatcher] in dispatchers) {
+            val remaining = dispatcher.listeners.filterNot { it.instance === listener }
+            if (remaining.isNotEmpty())
+                newDispatchers[packetClass] = EventDispatcher(dispatcher.constructor, remaining)
         }
-        
-        listenerInstances -= listener
+        dispatchers = newDispatchers
     }
     
 }
