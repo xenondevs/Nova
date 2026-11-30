@@ -3,6 +3,7 @@ package xyz.xenondevs.nova.resources.builder
 import com.google.common.jimfs.Configuration
 import com.google.common.jimfs.Jimfs
 import io.papermc.paper.ServerBuildInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -115,7 +116,7 @@ class ResourcePackBuilder internal constructor(
          */
         val CORE_PACK_ID: Key = Key.key("nova", "core")
         
-        internal val MCASSETS_DIR: Path = DATA_FOLDER.resolve("resource_pack/.mcassets")
+        internal val MCASSETS_ZIP: Path = DATA_FOLDER.resolve("resource_pack/.mcassets.zip")
         private val MCASSETS_DOWNLOAD_MUTEX = Mutex()
         
         /**
@@ -251,16 +252,17 @@ class ResourcePackBuilder internal constructor(
         
         private suspend fun downloadMcAssets(): Unit = MCASSETS_DOWNLOAD_MUTEX.withLock {
             val mcVersion = ServerBuildInfo.buildInfo().minecraftVersionId()
-            if (!MCASSETS_DIR.exists() || PermanentStorage.retrieve<String>("minecraft_assets_version") != mcVersion) {
-                MCASSETS_DIR.toFile().deleteRecursively()
+            if (!MCASSETS_ZIP.exists() || PermanentStorage.retrieve<String>("minecraft_assets_version") != mcVersion) {
                 val downloader = MinecraftAssetsDownloader(
                     version = mcVersion,
-                    outputDirectory = MCASSETS_DIR,
+                    outputFile = MCASSETS_ZIP,
                     mode = EXTRACTION_MODE,
                     logger = LOGGER
                 )
                 try {
                     downloader.downloadAssets()
+                } catch (ex: CancellationException) {
+                    throw ex
                 } catch (ex: Exception) {
                     throw IllegalStateException(buildString {
                         append("Failed to download minecraft assets. Check your firewall settings.")
@@ -269,6 +271,9 @@ class ResourcePackBuilder internal constructor(
                     }, ex)
                 }
                 PermanentStorage.store("minecraft_assets_version", mcVersion)
+                
+                // cleanup legacy folder
+                DATA_FOLDER.resolve("resource_pack/.mcassets").toFile().deleteRecursively()
             }
         }
         
@@ -277,6 +282,10 @@ class ResourcePackBuilder internal constructor(
     private lateinit var fs: FileSystem
     private val buildDir: Path
         get() = fs.rootDirectories.first()
+    
+    private lateinit var vanillaFs: FileSystem
+    private val vanillaDir: Path
+        get() = vanillaFs.rootDirectories.first()
     
     @PublishedApi
     internal lateinit var data: List<PackBuildData>
@@ -305,6 +314,7 @@ class ResourcePackBuilder internal constructor(
         try {
             totalTime += measureTime {
                 downloadMcAssets()
+                vanillaFs = FileSystems.newFileSystem(MCASSETS_ZIP, mapOf("accessMode" to "readOnly"))
                 logTaskOrder()
                 assetPacks = loadAssetPacks()
                 logger.info("Asset packs (${assetPacks.size}): ${assetPacks.joinToString(transform = AssetPack::namespace)}")
@@ -312,6 +322,8 @@ class ResourcePackBuilder internal constructor(
             }
         } catch (t: Throwable) {
             fs.close()
+            if (::vanillaFs.isInitialized)
+                vanillaFs.close()
             throw t
         }
     }
@@ -319,18 +331,20 @@ class ResourcePackBuilder internal constructor(
     internal suspend fun buildPackPostWorld(): ByteArray {
         check(fs.isOpen) { "FileSystem is closed" }
         fs.use {
-            var bin: ByteArray
-            totalTime += measureTime {
-                tasks[BuildStage.POST_WORLD]?.forEach { runTaskTimed(it) }
-                logger.info("Packing zip...")
-                bin = zipper.createZip()
-                if (postProcessors.isNotEmpty()) {
-                    logger.info("Running ${postProcessors.size} post-processor(s)...")
-                    bin = postProcessors.fold(bin) { b, p -> p.process(b) }
+            vanillaFs.use {
+                var bin: ByteArray
+                totalTime += measureTime {
+                    tasks[BuildStage.POST_WORLD]?.forEach { runTaskTimed(it) }
+                    logger.info("Packing zip...")
+                    bin = zipper.createZip()
+                    if (postProcessors.isNotEmpty()) {
+                        logger.info("Running ${postProcessors.size} post-processor(s)...")
+                        bin = postProcessors.fold(bin) { b, p -> p.process(b) }
+                    }
                 }
+                logTaskTimes()
+                return bin
             }
-            logTaskTimes()
-            return bin
         }
     }
     
@@ -413,13 +427,13 @@ class ResourcePackBuilder internal constructor(
      * Resolves the file under [path] in the vanilla minecraft assets.
      */
     fun resolveVanilla(path: ResourcePath<*>): Path =
-        MCASSETS_DIR.resolve(path.filePath)
+        vanillaDir.resolve(path.filePath)
     
     /**
      * Resolves the corresponding `.mcmeta` file for the specified [path] in the vanilla minecraft assets.
      */
     fun resolveVanillaMeta(path: ResourcePath<ResourceType.HasMcMeta>): Path =
-        MCASSETS_DIR.resolve("${path.filePath}.mcmeta")
+        vanillaDir.resolve("${path.filePath}.mcmeta")
     
     /**
      * Resolves the file under [path] in the vanilla minecraft assets.
@@ -427,7 +441,7 @@ class ResourcePackBuilder internal constructor(
      * Example paths: `pack.json`, `assets/minecraft/textures/block/dirt.png`
      */
     fun resolveVanilla(path: String): Path =
-        MCASSETS_DIR.resolve(path)
+        vanillaDir.resolve(path)
     
     /**
      * Resolves the file under [path] in the resource pack.

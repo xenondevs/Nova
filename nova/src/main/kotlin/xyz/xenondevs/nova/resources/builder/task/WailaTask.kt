@@ -18,11 +18,11 @@ import xyz.xenondevs.nova.ui.waila.overlay.WailaManager
 import xyz.xenondevs.nova.util.nmsBlockState
 import xyz.xenondevs.nova.util.toPropertyStringMap
 import xyz.xenondevs.nova.world.block.blockType
-import xyz.xenondevs.tessera.DirectoryPack
 import xyz.xenondevs.tessera.NioPack
 import xyz.xenondevs.tessera.RenderRequest
 import xyz.xenondevs.tessera.RenderResult
 import xyz.xenondevs.tessera.TesseraRenderer
+import xyz.xenondevs.tessera.ZipPack
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.writeBytes
 import kotlin.time.measureTime
@@ -103,9 +103,9 @@ class WailaTask(
         
         val blockIcons = resolveBlockIcons()
         val customItemServiceIcons = CustomItemServiceManager.getWailaIcons()
-        val chars:  Map<WailaIcon, FontChar>
-        val time = measureTime { 
-            chars = renderIcons(blockIcons.values.toHashSet() + customItemServiceIcons.values) 
+        val chars: Map<WailaIcon, FontChar>
+        val time = measureTime {
+            chars = renderIcons(blockIcons.values.toHashSet() + customItemServiceIcons.values)
         }
         builder.logger.info("Rendered ${chars.size} WAILA icons in $time")
         
@@ -141,11 +141,6 @@ class WailaTask(
     }
     
     private fun renderIcons(icons: Set<WailaIcon>): Map<WailaIcon, FontChar> {
-        val renderer = TesseraRenderer([
-            NioPack(builder.resolve("")),
-            DirectoryPack(builder.resolveVanilla("").toFile())
-        ])
-        
         val targetSize = SIZE * RENDER_SCALE
         val chars = HashMap<WailaIcon, FontChar>()
         
@@ -159,7 +154,10 @@ class WailaTask(
         }
         
         val requests = renderRequests.keys.toList()
-        val results = renderer.render(requests)
+        val results = TesseraRenderer([
+            NioPack(builder.resolve("")),
+            ZipPack(ResourcePackBuilder.MCASSETS_ZIP.toFile(), null)
+        ]).use { it.render(requests) }
         
         for ([request, result] in requests.zip(results)) {
             val char = when (result) {

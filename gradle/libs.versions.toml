@@ -59,13 +59,13 @@ ktor-serialization-gson-jvm = { group = "io.ktor", name = "ktor-serialization-gs
 ktor-server-cio-jvm = { group = "io.ktor", name = "ktor-server-cio-jvm", version.ref = "ktor" }
 ktor-server-core-jvm = { group = "io.ktor", name = "ktor-server-core-jvm", version.ref = "ktor" }
 lz4 = { group = "at.yawk.lz4", name = "lz4-java", version = "1.14.1" }
-minecraft-asset-downloader = { group = "xyz.xenondevs", name = "minecraft-asset-downloader", version = "1.5" }
+minecraft-asset-downloader = { group = "xyz.xenondevs", name = "minecraft-asset-downloader", version = "1.6" }
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version = "4.123.0" }
 mockk = { group = "io.mockk", name = "mockk", version = "1.14.12" }
 paper-api = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper" }
 slf4j-simple = { group = "org.slf4j", name = "slf4j-simple", version = "2.0.20" }
 snakeyaml-engine = { group = "org.snakeyaml", name = "snakeyaml-engine", version = "3.2" }
-tessera = { group = "xyz.xenondevs.tessera", name = "tessera", version = "0.1.2" }
+tessera = { group = "xyz.xenondevs.tessera", name = "tessera", version = "0.1.3" }
 zstd = { group = "com.github.luben", name = "zstd-jni", version = "1.5.7-28" }
 
 [bundles]

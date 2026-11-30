@@ -25,10 +25,12 @@ import xyz.xenondevs.nova.util.PlayerMapManager
 import xyz.xenondevs.nova.util.component.adventure.MessageFormatConverter
 import xyz.xenondevs.nova.util.component.adventure.toMinecraftLocaleCode
 import xyz.xenondevs.nova.util.data.readJson
+import xyz.xenondevs.nova.util.data.useZip
 import xyz.xenondevs.nova.util.formatSafely
 import xyz.xenondevs.nova.util.registerEvents
 import java.text.MessageFormat
 import java.util.*
+import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
@@ -52,12 +54,15 @@ object LocaleManager : Listener {
         runAfter = [ResourceGeneration.PostWorld::class]
     )
     private suspend fun loadLanguages() = withContext(Dispatchers.IO) {
-        vanillaTranslations = ResourcePackBuilder.MCASSETS_DIR.resolve("assets/minecraft/lang/").walk()
-            .filter { !it.isDirectory() && it.extension.equals("json", true) }
-            .filter { it.name != "deprecated.json" }
-            .associate { file -> file.nameWithoutExtension to async { file.readJson<Map<String, String>>() } }
-            .toMap()
-            .mapValues { [_, v] -> v.await() }
+        if (ResourcePackBuilder.MCASSETS_ZIP.exists()) {
+            vanillaTranslations = ResourcePackBuilder.MCASSETS_ZIP.useZip { root ->
+                root.resolve("assets/minecraft/lang/").walk()
+                    .filter { !it.isDirectory() && it.extension.equals("json", true) }
+                    .filter { it.name != "deprecated.json" }
+                    .associate { file -> file.nameWithoutExtension to async { file.readJson<Map<String, String>>() } }
+                    .mapValues { [_, v] -> v.await() }
+            }
+        }
         
         Language.inject(NovaLanguage)
     }

@@ -46,10 +46,10 @@ class DtoSerializationTest {
             fs = Jimfs.newFileSystem(Configuration.unix())
             assets = fs.rootDirectories.first()
             MinecraftAssetsDownloader(
-                System.getenv("MINECRAFT_VERSION"), // defined in test task configuration
-                assets,
-                ExtractionMode.MOJANG_API_CLIENT,
-                LoggerFactory.getLogger(DtoSerializationTest::class.java)
+                version = System.getenv("MINECRAFT_VERSION"), // defined in test task configuration
+                outputDirectory = assets,
+                mode = ExtractionMode.MOJANG_API_CLIENT,
+                logger = LoggerFactory.getLogger(DtoSerializationTest::class.java)
             ).downloadAssets()
         }
         
