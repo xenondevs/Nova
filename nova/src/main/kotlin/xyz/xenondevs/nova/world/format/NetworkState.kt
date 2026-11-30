@@ -14,6 +14,7 @@ import xyz.xenondevs.commons.guava.component3
 import xyz.xenondevs.commons.guava.iterator
 import xyz.xenondevs.commons.guava.set
 import xyz.xenondevs.commons.math.insecureRandomUuid
+import xyz.xenondevs.nova.integration.protection.ProtectionManager
 import xyz.xenondevs.nova.util.CubeFaceMap
 import xyz.xenondevs.nova.util.CubeFaceSet
 import xyz.xenondevs.nova.world.ChunkPos
@@ -672,12 +673,17 @@ class NetworkState internal constructor(
         
         if (face in allowedFaces) {
             if (!isCurrentlyConnected) {
-                when {
-                    neighbor is NetworkBridge && face.oppositeFace in getAllowedFaces(neighbor, networkType) ->
+                val owner = endPoint.owner
+                when (neighbor) {
+                    is NetworkBridge if face.oppositeFace in getAllowedFaces(neighbor, networkType)
+                        && (owner == null || ProtectionManager.canUseBlock(owner, null, neighbor.block)) ->
                         connectEndPointToBridge(endPoint, neighbor, networkType, face)
                     
-                    neighbor is NetworkEndPoint && face.oppositeFace in getAllowedFaces(neighbor, networkType) ->
+                    is NetworkEndPoint if face.oppositeFace in getAllowedFaces(neighbor, networkType)
+                        && (owner == null || ProtectionManager.canUseBlock(owner, null, neighbor.block)) ->
                         connectEndPointToEndPoint(endPoint, neighbor, networkType, face)
+                    
+                    else -> Unit
                 }
             }
         } else if (isCurrentlyConnected) {
