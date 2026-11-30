@@ -673,14 +673,13 @@ class NetworkState internal constructor(
         
         if (face in allowedFaces) {
             if (!isCurrentlyConnected) {
-                val owner = endPoint.owner
                 when (neighbor) {
                     is NetworkBridge if face.oppositeFace in getAllowedFaces(neighbor, networkType)
-                        && (owner == null || ProtectionManager.canUseBlock(owner, null, neighbor.block)) ->
+                        && ProtectionManager.canUseBlock(endPoint, neighbor.block) ->
                         connectEndPointToBridge(endPoint, neighbor, networkType, face)
                     
                     is NetworkEndPoint if face.oppositeFace in getAllowedFaces(neighbor, networkType)
-                        && (owner == null || ProtectionManager.canUseBlock(owner, null, neighbor.block)) ->
+                        && ProtectionManager.canUseBlock(endPoint, neighbor.block) ->
                         connectEndPointToEndPoint(endPoint, neighbor, networkType, face)
                     
                     else -> Unit

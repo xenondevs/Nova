@@ -28,6 +28,7 @@ import xyz.xenondevs.nova.util.concurrent.isServerThread
 import xyz.xenondevs.nova.util.isBetweenXZ
 import xyz.xenondevs.nova.util.runTask
 import xyz.xenondevs.nova.world.block.tileentity.TileEntity
+import xyz.xenondevs.nova.world.block.tileentity.network.node.NetworkNode
 import xyz.xenondevs.nova.world.pos
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
@@ -283,6 +284,24 @@ object ProtectionManager {
      */
     suspend fun canUseBlock(tileEntity: TileEntity, item: ItemStack?, block: Block): Boolean =
         canUseBlockAsync(tileEntity, item, block).await()
+    
+    /**
+     * Checks if the [node] can interact with [block].
+     */
+    internal fun canUseBlockAsync(node: NetworkNode, block: Block): CompletableFuture<Boolean> {
+        if (node is TileEntity)
+            return canUseBlockAsync(node, null, block)
+        
+        val owner = node.owner
+            ?: return CompletableFuture.completedFuture(true)
+        return canUseBlockAsync(owner, null, block)
+    }
+    
+    /**
+     * Checks if the [node] can interact with [block].
+     */
+    internal suspend fun canUseBlock(node: NetworkNode, block: Block): Boolean =
+        canUseBlockAsync(node, block).await()
     
     /**
      * Checks if the [player] can interact with [block] using that [item].

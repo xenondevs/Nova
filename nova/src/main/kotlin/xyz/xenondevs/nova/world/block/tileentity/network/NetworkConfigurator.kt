@@ -178,10 +178,9 @@ internal class NetworkConfigurator(private val world: World, private val ticker:
      * and returns the result.
      */
     private fun queryProtectionAsync(node: NetworkNode): CompletableFuture<CubeFaceSet> {
-        val owner = node.owner
-        return if (owner != null) {
+        return if (node.owner != null) {
             // TODO: Await ProtectionManager startup
-            val results = CubeFaceMap { ProtectionManager.canUseBlockAsync(owner, null, node.block.getRelative(it)) }
+            val results = CubeFaceMap { ProtectionManager.canUseBlockAsync(node, node.block.getRelative(it)) }
             CompletableFuture.allOf(*results.values.toTypedArray())
                 .thenApply { results.mapToCubeFaceSet { it.get() } }
         } else CompletableFuture.completedFuture(CubeFaceSet.ALL)
