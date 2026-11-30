@@ -1,7 +1,6 @@
 package xyz.xenondevs.nova.hook.impl.worldguard
 
 import com.sk89q.worldedit.bukkit.BukkitAdapter
-import com.sk89q.worldedit.math.BlockVector3
 import com.sk89q.worldedit.world.World
 import com.sk89q.worldguard.LocalPlayer
 import com.sk89q.worldguard.WorldGuard
@@ -45,20 +44,12 @@ internal object WorldGuardHook : ProtectionIntegration {
     private fun runQuery(offlinePlayer: OfflinePlayer, location: Location, vararg flags: StateFlag): Boolean {
         val world = BukkitAdapter.adapt(location.world)
         val localPlayer = BetterBukkitOfflinePlayer(location.world!!, world, PLATFORM, PLUGIN, offlinePlayer)
+        if (hasBypass(world, localPlayer))
+            return true
         
-        return if (!hasBypass(world, localPlayer)) {
-            val vector = BukkitAdapter.asBlockVector(location)
-            return if (hasRegion(world, vector)) {
-                val wrappedLocation = BukkitAdapter.adapt(location)
-                val query = PLATFORM.regionContainer.createQuery()
-                query.testBuild(wrappedLocation, localPlayer, *flags)
-            } else true
-        } else true
-    }
-    
-    private fun hasRegion(world: World, vector: BlockVector3): Boolean {
-        val regionManager = PLATFORM.regionContainer.get(world) ?: return true
-        return regionManager.getApplicableRegions(vector).size() > 0
+        val wrappedLocation = BukkitAdapter.adapt(location)
+        val query = PLATFORM.regionContainer.createQuery()
+        return query.testBuild(wrappedLocation, localPlayer, *flags)
     }
     
     private fun hasBypass(world: World, player: LocalPlayer): Boolean {
