@@ -31,7 +31,7 @@ internal object WorldGuardHook : ProtectionIntegration {
         runQuery(player, location, Flags.BLOCK_PLACE)
     
     override fun canUseBlock(player: OfflinePlayer, item: ItemStack?, location: Location) =
-        runQuery(player, location, Flags.USE)
+        runQuery(player, location, Flags.CHEST_ACCESS)
     
     override fun canUseItem(player: OfflinePlayer, item: ItemStack, location: Location) =
         runQuery(player, location, Flags.USE)
