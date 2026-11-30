@@ -25,9 +25,9 @@ class FluidContainer(
     override val capacity by capacityProvider
     
     init {
-        capacityProvider.subscribe {
-            if (amount > it)
-                amount = it
+        capacityProvider.subscribeWeak(this) { thisRef, capacity ->
+            if (thisRef.amount > capacity)
+                thisRef.amount = capacity
         }
     }
     

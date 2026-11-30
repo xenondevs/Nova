@@ -1,7 +1,5 @@
 package xyz.xenondevs.nova.world.region
 
-import xyz.xenondevs.nova.world.*
-
 import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.block.Block
@@ -21,9 +19,9 @@ import java.util.*
  * A [Region] that can be dynamically resized between [minSize] and [maxSize],
  * storing the current size in [size] and creating a new [Region] via [createRegion]
  * every time the size changes.
- * 
+ *
  * Uses [uuid] to register in [VisualRegion].
- * 
+ *
  * Also provides some convenience UI-items like [displaySizeItem], [increaseSizeItem], [decreaseSizeItem] and [visualizeRegionItem]
  * for resizing and visualizing the region.
  */
@@ -103,9 +101,9 @@ class DynamicRegion internal constructor(
         }
     
     init {
-        _size.subscribe { updateRegion() }
-        _minSize.subscribe { this.size = this.size.coerceIn(it, this.maxSize) }
-        _maxSize.subscribe { this.size = this.size.coerceIn(this.minSize, it) }
+        _size.subscribeWeak(this) { thisRef, _ -> thisRef.updateRegion() }
+        _minSize.subscribeWeak(this) { region, min -> region.size = region.size.coerceIn(min, region.maxSize) }
+        _maxSize.subscribeWeak(this) { region, max -> region.size = region.size.coerceIn(region.minSize, max) }
     }
     
     /**
