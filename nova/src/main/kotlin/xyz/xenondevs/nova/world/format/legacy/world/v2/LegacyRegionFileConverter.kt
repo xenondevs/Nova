@@ -10,6 +10,7 @@ import net.minecraft.world.level.chunk.LevelChunk
 import org.bukkit.Bukkit
 import org.bukkit.World
 import org.bukkit.block.Block
+import org.bukkit.craftbukkit.scheduler.CraftScheduler
 import org.bukkit.persistence.PersistentDataContainer
 import org.bukkit.persistence.PersistentDataType
 import xyz.xenondevs.cbf.Compound
@@ -25,8 +26,8 @@ import xyz.xenondevs.nova.util.nmsBlockEntity
 import xyz.xenondevs.nova.util.nmsPos
 import xyz.xenondevs.nova.util.serverLevel
 import xyz.xenondevs.nova.util.toNamespacedKey
-import xyz.xenondevs.nova.world.block.NovaBlock
 import xyz.xenondevs.nova.world.block.NovaTileEntityBlock
+import xyz.xenondevs.nova.world.block.state.model.DisplayEntityModelProviderManager
 import xyz.xenondevs.nova.world.block.tileentity.network.NetworkManager
 import xyz.xenondevs.nova.world.block.tileentity.network.type.fluid.holder.VanillaFluidHolder
 import xyz.xenondevs.nova.world.block.tileentity.network.type.item.holder.VanillaItemHolder
@@ -47,7 +48,10 @@ internal object LegacyRegionFileConverter {
     
     @InternalInit(
         stage = POST_WORLD,
-        runBefore = [NetworkManager::class] // migrate legacy tile entities before loading their networks
+        runBefore = [
+            NetworkManager::class, // migrate legacy tile entities before loading their networks
+            DisplayEntityModelProviderManager.Companion::class, // load display entity models only for chunks that remain loaded
+        ]
     )
     private fun convert() {
         val reader by lazy {
@@ -139,6 +143,11 @@ internal object LegacyRegionFileConverter {
         val previousNoSave = level.noSave
         level.noSave = false
         try {
+            // Chunk loading queues tasks on the server thread that capture the loaded chunk (e.g. structure checks).
+            // Those are usually run between ticks, but the conversion blocks the server thread, so run them now.
+            // Otherwise, the queued tasks would retain all chunks loaded during the conversion.
+            level.server.executeAllRecentInternalTasks()
+            
             // process chunk unload now to prevent OOM
             val manager = level.`moonrise$getChunkTaskScheduler`().chunkHolderManager
             manager.tick() // expire temporary chunk tickets
@@ -151,6 +160,10 @@ internal object LegacyRegionFileConverter {
                 manager.processUnloads()
             }
             level.chunkSource.save(true)
+            
+            // Unloaded tile entities cancel their scheduler tasks, but cancelled tasks are only discarded by the scheduler
+            // during the next server tick. Process them now, as they would otherwise retain the unloaded tile entities.
+            (Bukkit.getScheduler() as CraftScheduler).parsePending()
         } finally {
             level.noSave = previousNoSave
         }
@@ -171,9 +184,6 @@ internal object LegacyRegionFileConverter {
                     teProxy.data.putAll(data)
                 chunk.addAndRegisterBlockEntity(teProxy)
             }
-            
-            // load model provider
-            (state.block as? NovaBlock)?.modelProviders?.get()?.get(state)?.load(block)
             
             // mark as dirty
             chunk.markUnsaved()

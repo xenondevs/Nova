@@ -102,4 +102,5 @@ accessible field net/minecraft/server/level/ServerPlayerGameMode destroyPos Lnet
 accessible field net/minecraft/server/level/ServerPlayerGameMode destroyProgressStart I
 accessible field net/minecraft/server/level/ServerPlayerGameMode gameTicks I
 accessible method net/minecraft/server/level/ServerPlayerGameMode abortDestroyBlock (Lnet/minecraft/core/BlockPos;I)V
+accessible method org/bukkit/craftbukkit/scheduler/CraftScheduler parsePending ()V
 
