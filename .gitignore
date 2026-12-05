@@ -72,5 +72,7 @@ build/
 
 # AI agents
 .claude/*
+!.claude/skills
+.claude/skills/*
 .mcp.json
 opencode.json
