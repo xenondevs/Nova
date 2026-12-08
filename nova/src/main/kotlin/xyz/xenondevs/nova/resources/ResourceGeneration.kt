@@ -30,6 +30,7 @@ import java.util.*
 internal object ResourceGeneration {
     
     private const val FORCE_REBUILD_FLAG = "NovaForceRegenerateResourcePack"
+    private const val PACK_SCHEMA_VERSION = 3
     const val RESOURCES_HASH = "resources_hash"
     
     private lateinit var resourcesHash: String
@@ -50,9 +51,12 @@ internal object ResourceGeneration {
         )
         private suspend fun preWorld() {
             resourcesHash = calculateResourcesHash()
+            val needsHostWaila = (!xyz.xenondevs.nova.world.block.host.BlockRegistry.isEmpty() || !xyz.xenondevs.nova.world.fluid.Fluids.isEmpty()) &&
+                !xyz.xenondevs.nova.resources.builder.task.WailaIcons.hasFile()
             if (System.getProperty(FORCE_REBUILD_FLAG) != null
                 || PermanentStorage.retrieve<String>(RESOURCES_HASH) != resourcesHash
                 || !ResourceLookups.hasAll()
+                || needsHostWaila
             ) {
                 // Build resource pack
                 LOGGER.info("Building resource pack(s)")
@@ -113,20 +117,32 @@ internal object ResourceGeneration {
      */
     private fun calculateResourcesHash(): String {
         val digest = MessageDigest.getInstance("MD5")
+        digest.update("schema:$PACK_SCHEMA_VERSION".toByteArray())
         
-        // Nova version
+        // Nova version & jar metadata
         digest.update(NOVA_VERSION.toString().toByteArray())
+        hashFileMetadata(digest, xyz.xenondevs.nova.NOVA_JAR)
         
-        // Addon versions
+        // Addon versions & jar metadata
         for (addon in AddonBootstrapper.addons) {
             digest.update(addon.namespace().toByteArray())
             digest.update(addon.version.toByteArray())
+            hashFileMetadata(digest, addon.file)
         }
         
         // resource_pack config section
         digest.update(MAIN_CONFIG.get().jsonObject["resource_pack"].hashCode())
         
         return HexFormat.of().formatHex(digest.digest())
+    }
+
+    private fun hashFileMetadata(digest: MessageDigest, path: java.nio.file.Path) {
+        runCatching {
+            if (java.nio.file.Files.isRegularFile(path)) {
+                digest.update(java.nio.file.Files.size(path).toString().toByteArray())
+                digest.update(java.nio.file.Files.getLastModifiedTime(path).toMillis().toString().toByteArray())
+            }
+        }
     }
     
 }

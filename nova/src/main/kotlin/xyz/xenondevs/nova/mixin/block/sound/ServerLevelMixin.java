@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import xyz.xenondevs.nova.world.block.host.particle.BlockParticles;
 import xyz.xenondevs.nova.util.BlockUtilsKt;
 import xyz.xenondevs.nova.world.block.logic.PacketBlocks;
 import xyz.xenondevs.nova.world.block.logic.sound.SoundEngine;
@@ -16,7 +17,7 @@ import xyz.xenondevs.nova.world.block.logic.sound.SoundEngine;
 @Mixin(ServerLevel.class)
 abstract class ServerLevelMixin {
     
-    @Inject(method = "levelEvent", at = @At("HEAD"))
+    @Inject(method = "levelEvent", at = @At("HEAD"), cancellable = true)
     private void playerWillDestroy(
         Entity source,
         int type,
@@ -28,6 +29,11 @@ abstract class ServerLevelMixin {
             return;
         
         var level = (ServerLevel) (Object) this;
+        if (BlockParticles.isSuppressedLevelEvent(level.getWorld().getUID(), pos.getX(), pos.getY(), pos.getZ())) {
+            ci.cancel();
+            return;
+        }
+        
         var block = level.getWorld().getBlockAt(pos.getX(), pos.getY(), pos.getZ());
         var soundGroup = BlockUtilsKt.getNovaSoundGroup(block);
         if (soundGroup == null)

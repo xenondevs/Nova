@@ -5,6 +5,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.ShadowColor
 import net.kyori.adventure.text.format.TextDecoration
+import org.bukkit.FluidCollisionMode
 import org.bukkit.attribute.Attribute
 import org.bukkit.block.Block
 import org.bukkit.block.BlockType
@@ -96,7 +97,8 @@ internal class Waila(
         val serverTick = serverTick
         if (serverTick - lastPosUpdate >= POS_UPDATE_INTERVAL) {
             lastPosUpdate = serverTick
-            val pos = player.getTargetBlockExact(player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE)!!.value.roundToInt())
+            val range = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE)!!.value.roundToInt()
+            val pos = resolveTargetBlock(player, range)
             if (pos != lookingAt) {
                 lastDataUpdate = serverTick
                 update(pos)
@@ -106,6 +108,24 @@ internal class Waila(
             lastDataUpdate = serverTick
             update(lookingAt)
         }
+    }
+
+    private fun resolveTargetBlock(player: Player, range: Int): Block? {
+        val solidHit = player.rayTraceBlocks(range.toDouble(), FluidCollisionMode.NEVER)
+        val solidBlock = solidHit?.hitBlock
+        val fluidHit = player.rayTraceBlocks(range.toDouble(), FluidCollisionMode.ALWAYS)
+        val fluidBlock = fluidHit?.hitBlock
+        if (fluidBlock != null && fluidBlock.blockType == BlockType.WATER) {
+            val eyeBlock = player.eyeLocation.block
+            if (fluidBlock == eyeBlock && solidBlock != null)
+                return solidBlock
+            if (solidHit == null)
+                return fluidBlock
+            val eye = player.eyeLocation.toVector()
+            if (fluidHit.hitPosition.distanceSquared(eye) <= solidHit.hitPosition.distanceSquared(eye) + 1e-6)
+                return fluidBlock
+        }
+        return solidBlock
     }
     
     private fun update(block: Block?) {

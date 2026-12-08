@@ -82,7 +82,7 @@ class WailaTask(
 ), PackTask {
     
     override val stage = BuildStage.POST_WORLD
-    override val runsAfter = setOf(ItemModelContent.Write::class)
+    override val runsAfter = setOf(ItemModelContent.Write::class, ModelContent.Write::class)
     override val runsBefore = setOf(MovedFontContent.Write::class, FontContent.Write::class, TextureIconContent.Write::class)
     
     private val fontContent by builder.getBuildDataLazily<FontContent>()

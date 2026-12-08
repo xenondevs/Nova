@@ -1,0 +1,61 @@
+# Host-block engine configuration (configs/nova/host_engine.yml). Live reload: /nova reload configs.
+
+projectile:
+  scale_multiplier: 1.0
+
+placement:
+  # Server ticks the block update of a freshly placed host block is held back so its displays render first.
+  # Lower values make placing feel snappier, 0 disables the hold (brief x-ray of the ground is possible).
+  reveal_hold_ticks: 1
+
+optimize:
+  enabled: true
+  models:
+    face_culling: true
+  worlds: []
+  interval_ticks: 10
+
+  # Client view: ties Nova's PacketEntity render distance to each player's loaded chunk radius.
+  client_view:
+    enabled: true
+    radius_source: client
+    margin_chunks: 0
+    hysteresis_chunks: 1
+    min_radius_chunks: 2
+    max_radius_chunks: 16
+    override_manual: false
+
+  adaptive:
+    enabled: true
+    min_tps: 18.0
+    critical_tps: 15.0
+    emergency_tps: 12.0
+    max_ms_per_tick: 3.0
+    min_scale: 0.05
+    log_changes: true
+
+  world_defaults:
+    audit: true
+    apply: false
+    view_distance: 0
+    simulation_distance: 0
+    send_view_distance: -1
+    no_tick_view_distance: -1
+    keep_spawn_in_memory: default
+    auto_save: default
+    monster_spawn_limit: -1
+    animal_spawn_limit: -1
+    water_animal_spawn_limit: -1
+    ambient_spawn_limit: -1
+    water_ambient_spawn_limit: -1
+    ticks_per_monster_spawns: -1
+    ticks_per_animal_spawns: -1
+    ticks_per_water_spawns: -1
+    ticks_per_ambient_spawns: -1
+
+protection:
+  drops:
+    custom_items:
+      keep: false
+      fireproof: false
+      void_guard: false

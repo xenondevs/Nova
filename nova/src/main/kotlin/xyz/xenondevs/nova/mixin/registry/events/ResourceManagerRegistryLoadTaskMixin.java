@@ -27,8 +27,19 @@ abstract class ResourceManagerRegistryLoadTaskMixin<T> extends RegistryLoadTask<
         super(data, lifecycle, loadingErrors);
     }
     
+    @SuppressWarnings("unchecked")
     @Override
     public boolean freezeRegistry(Map<ResourceKey<?>, Exception> loadingErrors) {
+        if (net.minecraft.core.registries.Registries.BIOME.equals(registryKey()) && loadingErrors.isEmpty()) {
+            try {
+                xyz.xenondevs.nova.world.fluid.Fluids.onBiomeRegistryPreFreeze(
+                    (net.minecraft.core.WritableRegistry<net.minecraft.world.level.biome.Biome>) readOnlyRegistry()
+                );
+            } catch (Exception e) {
+                loadingErrors.put(registryKey(), e);
+                return false;
+            }
+        }
         return super.freezeRegistry(loadingErrors);
     }
     

@@ -4,7 +4,6 @@ import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.datacomponent.item.CustomModelData.customModelData
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket.AttributeSnapshot
@@ -12,7 +11,6 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.level.block.entity.BlockEntity
-import org.bukkit.Axis
 import org.bukkit.SoundCategory
 import org.bukkit.block.Block
 import org.bukkit.block.BlockType
@@ -39,18 +37,16 @@ import xyz.xenondevs.nova.network.event.clientbound.ClientboundUpdateAttributesP
 import xyz.xenondevs.nova.network.event.registerPacketListener
 import xyz.xenondevs.nova.network.send
 import xyz.xenondevs.nova.packetentity.packetItemDisplay
-import xyz.xenondevs.nova.util.advance
 import xyz.xenondevs.nova.util.asBukkitCopy
 import xyz.xenondevs.nova.util.axis
 import xyz.xenondevs.nova.util.exec
 import xyz.xenondevs.nova.util.novaSoundGroup
-import xyz.xenondevs.nova.util.particle.item
-import xyz.xenondevs.nova.util.particle.particle
 import xyz.xenondevs.nova.util.playSound
 import xyz.xenondevs.nova.util.registerEvents
 import xyz.xenondevs.nova.util.serverPlayer
 import xyz.xenondevs.nova.util.toBlock
 import xyz.xenondevs.nova.world.block.NovaBlock
+import xyz.xenondevs.nova.world.block.logic.BlockParticles
 import xyz.xenondevs.nova.world.block.NovaBlockStateImpl
 import xyz.xenondevs.nova.world.block.NovaTileEntityProxy
 import xyz.xenondevs.nova.world.block.blockType
@@ -62,39 +58,39 @@ import net.minecraft.world.item.ItemStack as NmsItemStack
 import net.minecraft.world.level.block.state.BlockState as NmsBlockState
 
 internal object BlockBreaking : Listener, PacketListener {
-    
+
     private val displayBreakers = HashMap<Int, DisplayEntityBreakOverlay>()
-    
+
     @InternalInit(stage = PRE_WORLD)
     private fun init() {
         registerEvents()
         registerPacketListener()
     }
-    
+
     fun getDestroyProgress(player: Player): Double? {
         val gameMode = player.serverPlayer.gameMode
         if (!gameMode.isDestroyingBlock)
             return null
-        
+
         val ticksSpent = gameMode.gameTicks - gameMode.destroyProgressStart
         if (ticksSpent < 0)
             return 0.0
-        
+
         val level = player.serverPlayer.level()
         val state = level.getBlockStateIfLoaded(gameMode.destroyPos)
             ?: return null
-        
+
         return (state.getDestroyProgress(player.serverPlayer, level, gameMode.destroyPos) * (ticksSpent + 1))
             .toDouble()
             .coerceIn(0.0, 1.0)
     }
-    
+
     @JvmStatic
     fun handleDestroyBlockProgress(level: ServerLevel, id: Int, pos: BlockPos, progress: Int): Boolean {
         val block = pos.toBlock(level.world)
         val novaBlock = level.getBlockStateIfLoaded(pos)?.block as? NovaBlock
         val isBarrierNova = novaBlock != null && block.clientsideBlockState.blockType == BlockType.BARRIER
-        
+
         if (progress in 0..9 && novaBlock != null) {
             if (!novaBlock.showBreakAnimation) {
                 clearOverlay(id)
@@ -112,45 +108,35 @@ internal object BlockBreaking : Listener, PacketListener {
                 return true
             }
         }
-        
+
         clearOverlay(id)
         sendSelfBreakStage(level, id, pos, if (progress in 0..9) progress else -1)
         return false
     }
-    
+
     private fun clearOverlay(id: Int) {
         displayBreakers.remove(id)?.stop()
     }
-    
+
     private fun sendSelfBreakStage(level: ServerLevel, id: Int, pos: BlockPos, progress: Int) {
         val breaker = level.getEntity(id) as? ServerPlayer ?: return
         breaker.connection.send(ClientboundBlockDestructionPacket(id.inv(), pos, progress))
     }
-    
+
     @JvmStatic
     fun handleBreakTickEffects(player: ServerPlayer, level: ServerLevel, pos: BlockPos, direction: Direction, state: NmsBlockState, ticksSpent: Int) {
         val block = pos.toBlock(level.world)
         val clientsideState = block.clientsideBlockState
-        
+
         if (ticksSpent % 4 == 0 && SoundEngine.overridesSound(clientsideState.soundGroup.hitSound)) {
             val soundGroup = block.novaSoundGroup
             block.playSound(soundGroup.hitSound, SoundCategory.BLOCKS, soundGroup.hitVolume, soundGroup.hitPitch)
         }
-        
-        val novaBlock = state.block as? NovaBlock
-        if (novaBlock != null && clientsideState.blockType == BlockType.BARRIER) {
-            val texture = novaBlock.hitParticles ?: return
-            val side = CraftBlock.notchToBlockFace(direction)
-            val packet = particle(ParticleTypes.ITEM, block.location.add(0.5, 0.5, 0.5).advance(side, 0.6)) {
-                Axis.entries.forEach { if (it != side.axis) offset(it, 0.2) }
-                amount(1)
-                speed(0f)
-                item(texture)
-            }
-            player.bukkitEntity.send(packet)
-        }
+
+        if (BlockParticles.handles(state))
+            BlockParticles.crack(player.bukkitEntity, block, CraftBlock.notchToBlockFace(direction))
     }
-    
+
     @JvmStatic
     fun <T> runWithBreakContext(
         level: ServerLevel,
@@ -177,25 +163,25 @@ internal object BlockBreaking : Listener, PacketListener {
             ctxBuilder.param(BlockBreak.BLOCK_STATE, NovaBlockStateImpl(state))
         return ScopedValue.where(ImplicitIntentions.BLOCK_BREAK, ctxBuilder.build()).exec(action::get)
     }
-    
+
     @PacketHandler
     private fun handleAttributes(event: ClientboundUpdateAttributesPacketEvent) {
         if (event.player.entityId != event.entityId)
             return
-        
+
         event.values = event.values.map {
             if (it.attribute.value() == Attributes.BLOCK_BREAK_SPEED.value())
                 AttributeSnapshot(it.attribute, 0.0, emptyList())
             else it
         }
     }
-    
+
     @EventHandler
     private fun handleJoin(event: PlayerJoinEvent) {
         val player = event.player
         player.send(ClientboundUpdateAttributesPacket(player.entityId, listOf(AttributeSnapshot(Attributes.BLOCK_BREAK_SPEED, 0.0, emptyList()))))
     }
-    
+
     @EventHandler(priority = EventPriority.LOWEST)
     private fun handleQuit(event: PlayerQuitEvent) {
         val serverPlayer = event.player.serverPlayer
@@ -204,7 +190,7 @@ internal object BlockBreaking : Listener, PacketListener {
             gameMode.abortDestroyBlock(gameMode.destroyPos, 0)
         clearOverlay(serverPlayer.id)
     }
-    
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     private fun handleWorldUnload(event: WorldUnloadEvent) {
         displayBreakers.values.removeIf { overlay ->
@@ -215,21 +201,21 @@ internal object BlockBreaking : Listener, PacketListener {
             false
         }
     }
-    
+
 }
 
 private class DisplayEntityBreakOverlay(val block: Block) {
-    
+
     private val _breakStage = mutableProvider(-1)
     var breakStage by _breakStage
-    
+
     private val itemDisplay = packetItemDisplay {
         location by block.location.add(.5, .5, .5)
         metadata { itemStack by _breakStage.flatMap { items.getOrNull(it) ?: provider(ItemStack.empty()) } }
     }.apply { spawn() }
-    
+
     fun stop() = itemDisplay.despawn()
-    
+
     companion object {
         private val items = (0..9).map { stage ->
             itemProvider(DefaultBlockOverlays.BREAK_STAGE_OVERLAY) {
@@ -237,5 +223,5 @@ private class DisplayEntityBreakOverlay(val block: Block) {
             }.map(ItemProvider::get)
         }
     }
-    
+
 }

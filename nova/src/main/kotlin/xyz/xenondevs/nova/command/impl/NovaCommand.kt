@@ -115,7 +115,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 internal object NovaCommand : Command() {
-    
+
     override val node: LiteralCommandNode<CommandSourceStack> = literal("nova")
         .then(literal("give")
             .requiresPermission("nova.command.give")
@@ -189,7 +189,24 @@ internal object NovaCommand : Command() {
                         .executes0 { ctx -> fillArea(ctx, "from", "from") })
                     .then(argument("to", ArgumentTypes.blockPosition())
                         .then(argument("block", ArgumentTypes.resource(RegistryKey.BLOCK))
-                            .executes0 { ctx -> fillArea(ctx, "from", "to") })))))
+                            .executes0 { ctx -> fillArea(ctx, "from", "to") }))))
+            .then(literal("hostBlocks")
+                .then(literal("list").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.list()) })
+                .then(literal("stats").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.stats()) })
+                .then(literal("info")
+                    .executes0(::showHostBlockInfoLookingAt)
+                    .then(argument("pos", ArgumentTypes.blockPosition())
+                        .executes0 { ctx ->
+                            val pos = ctx.get<BlockPositionResolver>("pos").resolve(ctx.source)
+                            sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.info(ctx.source.location.world, pos.blockX(), pos.blockY(), pos.blockZ()))
+                        }))
+                .then(literal("checkSync").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.checkSync()) })
+                .then(literal("checkModels").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.checkModels()) })
+                .then(literal("performance").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.performance()) })
+                .then(literal("playerViews").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.playerViews()) })
+                .then(literal("worldAudit").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.worldAudit()) })
+                .then(literal("worldAdvice").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.worldAdvice()) })
+                .then(literal("reload").executes0 { ctx -> sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.reload()) })))
         .then(literal("items")
             .requiresPlayer()
             .requiresPermission("nova.command.items")
@@ -237,7 +254,7 @@ internal object NovaCommand : Command() {
                 val reloadableRegistries = NovaRegistries.registries.values.filter(MutableNovaRegistry<*>::isReloadable)
                 val rerunnableRegistries = if (IS_DEV_SERVER) listOf(RegistryKey.ITEM, RegistryKey.BLOCK) else emptyList()
                 val registryKeys = reloadableRegistries.map { it.key } + rerunnableRegistries.map { it.key() }
-                
+
                 if (registryKeys.isNotEmpty()) {
                     then(literal("registry")
                         .executes0 { reloadRegistries(it, reloadableRegistries, rerunnableRegistries) }
@@ -262,7 +279,40 @@ internal object NovaCommand : Command() {
                 .suggests(KnownElementSuggestionProvider)
                 .executes0(::forgetElements)))
         .build()
-    
+
+    private fun sendLines(ctx: CommandContext<CommandSourceStack>, lines: List<Component>) {
+        for (line in lines) ctx.source.sender.sendMessage(line)
+    }
+
+    private fun targetBlock(player: Player, range: Int = 8, includeCustomFluids: Boolean = true): Block? {
+        val solidHit = player.rayTraceBlocks(range.toDouble(), org.bukkit.FluidCollisionMode.NEVER)
+        val solidBlock = solidHit?.hitBlock
+        if (!includeCustomFluids || xyz.xenondevs.nova.world.fluid.Fluids.isEmpty()) return solidBlock
+        val fluidHit = player.rayTraceBlocks(range.toDouble(), org.bukkit.FluidCollisionMode.ALWAYS)
+        val fluidBlock = fluidHit?.hitBlock
+        if (fluidBlock != null && xyz.xenondevs.nova.world.fluid.Fluids[fluidBlock] != null) {
+            if (solidHit == null) return fluidBlock
+            val eye = player.eyeLocation.toVector()
+            if (fluidHit.hitPosition.distanceSquared(eye) <= solidHit.hitPosition.distanceSquared(eye) + 1e-6)
+                return fluidBlock
+        }
+        return solidBlock
+    }
+
+    private fun showHostBlockInfoLookingAt(ctx: CommandContext<CommandSourceStack>) {
+        val player = ctx.source.sender as? Player
+        if (player == null) {
+            ctx.source.sender.sendMessage(Component.translatable("command.nova.host_blocks.info.no_target", NamedTextColor.RED))
+            return
+        }
+        val block = targetBlock(player, range = 8, includeCustomFluids = true)
+        if (block == null) {
+            player.sendMessage(Component.translatable("command.nova.host_blocks.info.no_target", NamedTextColor.RED))
+            return
+        }
+        sendLines(ctx, xyz.xenondevs.nova.world.block.host.HostDebug.info(block))
+    }
+
     private fun reloadConfigs(ctx: CommandContext<CommandSourceStack>) {
         try {
             ctx.source.sender.sendMessage(Component.translatable("command.nova.reload_configs.start", NamedTextColor.GRAY))
@@ -282,11 +332,11 @@ internal object NovaCommand : Command() {
         } catch (e: Exception) {
             if (ctx.source.sender is Player)
                 ctx.source.sender.sendMessage(Component.translatable("command.nova.reload_configs.failure", NamedTextColor.RED))
-            
+
             LOGGER.error("Failed to reload configs", e)
         }
     }
-    
+
     private fun reloadRecipes(ctx: CommandContext<CommandSourceStack>) = runBlocking {
         try {
             ctx.source.sender.sendMessage(Component.translatable("command.nova.reload_recipes.start", NamedTextColor.GRAY))
@@ -295,11 +345,11 @@ internal object NovaCommand : Command() {
         } catch (e: Exception) {
             if (ctx.source.sender is Player)
                 ctx.source.sender.sendMessage(Component.translatable("command.nova.reload_recipes.failure", NamedTextColor.RED))
-            
+
             LOGGER.error("Failed to reload recipes", e)
         }
     }
-    
+
     private fun reloadRegistries(ctx: CommandContext<CommandSourceStack>, nova: Iterable<MutableNovaRegistry<*>>, paper: Iterable<RegistryKey<*>>) {
         for (registry in nova) {
             RegistryLoader.reload(registry)
@@ -310,10 +360,10 @@ internal object NovaCommand : Command() {
                 Component.text(registry.entrySet.get().size, NamedTextColor.AQUA)
             ))
         }
-        
+
         NovaConfigBackend.postReload()
     }
-    
+
     @OptIn(DelicateCoroutinesApi::class)
     private fun buildResourcePack(ctx: CommandContext<CommandSourceStack>, id: Key? = null) {
         val ids = if (id == null) ResourcePackBuilder.configurations.keys else setOf(id)
@@ -323,7 +373,7 @@ internal object NovaCommand : Command() {
             }
         }
     }
-    
+
     private fun toggleAdvancedTooltips(ctx: CommandContext<CommandSourceStack>, type: Boolean) {
         val player = ctx.player
         val typeName = if (type) "on" else "off"
@@ -334,11 +384,11 @@ internal object NovaCommand : Command() {
             ctx.source.sender.sendMessage(Component.translatable("command.nova.advanced_tooltips.$typeName.failure", NamedTextColor.RED))
         }
     }
-    
+
     private fun toggleWaila(ctx: CommandContext<CommandSourceStack>, state: Boolean) {
         val player = ctx.player
         val changed = WailaManager.toggle(player, state)
-        
+
         val onOff = if (state) "on" else "off"
         if (changed) {
             ctx.source.sender.sendMessage(Component.translatable("command.nova.waila.$onOff", NamedTextColor.GRAY))
@@ -346,7 +396,7 @@ internal object NovaCommand : Command() {
             ctx.source.sender.sendMessage(Component.translatable("command.nova.waila.already_$onOff", NamedTextColor.RED))
         }
     }
-    
+
     private fun toggleWailaBackground(ctx: CommandContext<CommandSourceStack>, state: Boolean) {
         val changed = WailaManager.toggleBackground(ctx.player, state)
         val onOff = if (state) "on" else "off"
@@ -354,21 +404,21 @@ internal object NovaCommand : Command() {
         val color = if (changed) NamedTextColor.GRAY else NamedTextColor.RED
         ctx.source.sender.sendMessage(Component.translatable("command.nova.waila.background.$result", color))
     }
-    
+
     private fun giveTo(ctx: CommandContext<CommandSourceStack>) =
         giveTo(ctx, ctx["item"], ctx["amount"])
-    
+
     private fun giveSingleTo(ctx: CommandContext<CommandSourceStack>) =
         giveTo(ctx, ctx["item"], 1)
-    
+
     private fun giveTo(ctx: CommandContext<CommandSourceStack>, item: ItemType, amount: Int) {
         val targetPlayers = ctx.getArgument("player", PlayerSelectorArgumentResolver::class.java)
             .resolve(ctx.source)
-        
+
         if (targetPlayers.isNotEmpty()) {
             targetPlayers.forEach { player ->
                 player.inventory.addItemCorrectly(item.createItemStack(amount))
-                
+
                 ctx.source.sender.sendMessage(Component.translatable(
                     "command.nova.give.success",
                     NamedTextColor.GRAY,
@@ -379,11 +429,11 @@ internal object NovaCommand : Command() {
             }
         } else ctx.source.sender.sendMessage(Component.translatable("command.nova.no-players", NamedTextColor.RED))
     }
-    
+
     private fun removeTileEntities(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
         val range: Int = ctx["range"]
-        
+
         var count = 0
         val (x, z) = player.location.chunkPos
         for (dx in -range..range) for (dz in -range..range) {
@@ -392,16 +442,16 @@ internal object NovaCommand : Command() {
                 count++
             }
         }
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.remove_tile_entities.success",
             NamedTextColor.GRAY,
             Component.text(count).color(NamedTextColor.AQUA)
         ))
     }
-    
+
     private fun showBlockData(ctx: CommandContext<CommandSourceStack>) {
-        val block = ctx.player.getTargetBlockExact(8)?.location?.block
+        val block = targetBlock(ctx.player, range = 8, includeCustomFluids = true)
             ?: return
         val blockState = block.blockData
         if (blockState is NovaBlockState) {
@@ -441,17 +491,17 @@ internal object NovaCommand : Command() {
             }
         }
     }
-    
+
     private fun showBlockModelData(ctx: CommandContext<CommandSourceStack>) {
         val block = ctx.player.getTargetBlockExact(8)?.location?.block
             ?: return
-        
+
         val blockState = block.blockData
         if (blockState !is NovaBlockState) {
             ctx.source.sender.sendMessage(Component.translatable("command.nova.show_block_model_data.failure", NamedTextColor.RED))
             return
         }
-        
+
         val message = when (val modelProvider = blockState.novaBlock.modelProviders.get()[blockState.nmsBlockState]!!) {
             is ModelLessBlockModelProvider -> {
                 val info = modelProvider.info
@@ -462,7 +512,7 @@ internal object NovaCommand : Command() {
                     Component.text(info.toString(), NamedTextColor.AQUA)
                 )
             }
-            
+
             is BackingStateBlockModelProvider -> {
                 val info = modelProvider.info
                 Component.translatable(
@@ -473,18 +523,18 @@ internal object NovaCommand : Command() {
                     Component.text(info.variantMap.toString(), NamedTextColor.AQUA)
                 )
             }
-            
+
             is DisplayEntityBlockModelProvider -> {
                 val info = modelProvider.info
                 val format = DecimalFormat("#.##")
-                
+
                 fun createModelComponent(model: Key, matrix: Matrix4f): Component {
                     val transform = Transformation(matrix)
                     val leftRotation = transform.leftRotation().getEulerAnglesXYZ(Vector3f())
                         .mul(1 / Math.PI.toFloat() * 180f).toString(format)
                     val rightRotation = transform.rightRotation().getEulerAnglesXYZ(Vector3f())
                         .mul(1 / Math.PI.toFloat() * 180f).toString(format)
-                    
+
                     return Component.translatable(
                         "command.nova.show_block_model_data.display_entity.model",
                         NamedTextColor.GRAY,
@@ -495,7 +545,7 @@ internal object NovaCommand : Command() {
                         Component.text(rightRotation, NamedTextColor.AQUA)
                     )
                 }
-                
+
                 val modelComponents = info.models
                     .mapTo(ArrayList(info.models.size)) { model ->
                         createModelComponent(model.model, Matrix4f(model.transform))
@@ -508,7 +558,7 @@ internal object NovaCommand : Command() {
                         Component.text(format.format(cube.size), NamedTextColor.AQUA)
                     )
                 }
-                
+
                 Component.text()
                     .append(Component.translatable(
                         "command.nova.show_block_model_data.display_entity",
@@ -530,13 +580,13 @@ internal object NovaCommand : Command() {
         }
         ctx.source.sender.sendMessage(message)
     }
-    
+
     private fun showItemBehaviors(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
-        
+
         val itemStack = player.inventory.itemInMainHand.takeUnlessEmpty()
         val novaItem = itemStack?.novaItem
-        
+
         if (novaItem != null) {
             val behaviors = novaItem.behaviors
             ctx.source.sender.sendMessage(Component.translatable(
@@ -548,12 +598,12 @@ internal object NovaCommand : Command() {
             ))
         } else ctx.source.sender.sendMessage(Component.translatable("command.nova.show_item_behaviors.no_item", NamedTextColor.RED))
     }
-    
+
     private fun showItemModelData(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
         val itemStack = player.inventory.itemInMainHand
         val item = itemStack.novaItem
-        
+
         if (item != null) {
             val clientSideType = item.modifyClientSideItemType(player, itemStack, itemStack.itemType)
             ctx.source.sender.sendMessage(Component.translatable(
@@ -565,76 +615,76 @@ internal object NovaCommand : Command() {
             ))
         } else ctx.source.sender.sendMessage(Component.translatable("command.nova.show_item_model_data.no_item", NamedTextColor.RED))
     }
-    
+
     private fun toggleNetworkDebugging(ctx: CommandContext<CommandSourceStack>) {
         val type: NetworkType<*> = ctx["type"]
         val player = ctx.player
         val enabled = NetworkDebugger.toggleDebugger(type, player)
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.network_debug.${type.key.namespace()}.${type.key.value()}.${if (enabled) "on" else "off"}",
             NamedTextColor.GRAY
         ))
     }
-    
+
     private fun toggleNetworkClusterDebugging(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
         val enabled = NetworkDebugger.toggleClusterDebugger(player)
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.network_cluster_debug.${if (enabled) "on" else "off"}",
             NamedTextColor.GRAY
         ))
     }
-    
+
     private fun reregisterNetworkNodes(ctx: CommandContext<CommandSourceStack>) {
         val nodes = Bukkit.getWorlds().asSequence()
             .flatMap { it.loadedChunks.asList() }
             .flatMap { NetworkManager.getNodes(it).nodes.values }
             .toList()
-        
+
         for (node in nodes) {
             when (node) {
                 is NetworkBridge -> NetworkManager.queueRemoveBridge(node, true)
                 is NetworkEndPoint -> NetworkManager.queueRemoveEndPoint(node, true)
             }
         }
-        
+
         for (node in nodes) {
             when (node) {
                 is NetworkBridge -> NetworkManager.queueAddBridge(node, NETWORK_TYPE.entrySet.get(), CubeFaceSet.ALL, true)
                 is NetworkEndPoint -> NetworkManager.queueAddEndPoint(node, true)
             }
         }
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.reregister_network_nodes.success",
             NamedTextColor.GRAY,
             Component.text(nodes.size)
         ))
     }
-    
+
     private fun showNetworkNodeInfoLookingAt(ctx: CommandContext<CommandSourceStack>) {
         val pos = ctx.player.getTargetBlockExact(8)?.location?.block
         if (pos != null) {
             showNetworkNodeInfo(pos, ctx)
         } else ctx.source.sender.sendMessage(Component.translatable("command.nova.show_network_node_info.failure", NamedTextColor.RED))
     }
-    
+
     private fun showNetworkNodeInfoAt(ctx: CommandContext<CommandSourceStack>) {
         val pos = ctx.get<BlockPositionResolver>("pos")
             .resolve(ctx.source)
             .toBlock(ctx.source.location.world)
-        
+
         showNetworkNodeInfo(pos, ctx)
     }
-    
+
     private fun showNetworkNodeInfo(block: Block, ctx: CommandContext<CommandSourceStack>) {
         NetworkManager.queueRead(block.chunkPos) { state ->
             val node = state.getNode(block)
             if (node != null) {
                 val connectedNodes = state.getConnectedNodes(node)
-                
+
                 fun buildNetworkInfoComponent(type: NetworkType<*>, id: UUID): Component {
                     val network = state.getNetworkOrThrow(type, id)
                     return Component.translatable(
@@ -646,13 +696,13 @@ internal object NovaCommand : Command() {
                         Component.text(network.nodes.values.count { [node, _] -> node is NetworkEndPoint }, NamedTextColor.AQUA)
                     )
                 }
-                
+
                 fun buildNodeNameComponent(node: NetworkNode): Component =
                     Component.text()
                         .color(NamedTextColor.AQUA)
                         .append(node.block.blockType.name)
                         .build()
-                
+
                 fun buildNodeComponent(node: NetworkNode): Component =
                     buildNodeNameComponent(node)
                         .hoverEvent(Component.translatable(
@@ -663,14 +713,14 @@ internal object NovaCommand : Command() {
                             Component.text(node.block.y, NamedTextColor.AQUA),
                             Component.text(node.block.z, NamedTextColor.AQUA)
                         ))
-                
+
                 val builder = Component.text()
                     .color(NamedTextColor.GRAY)
-                
+
                 when (node) {
                     is NetworkBridge -> {
                         val networks = state.getNetworks(node)
-                        
+
                         builder
                             .append(Component.translatable("command.nova.show_network_node_info.bridge.header", buildNodeComponent(node)))
                             .appendNewline().indent(2)
@@ -694,7 +744,7 @@ internal object NovaCommand : Command() {
                                 Component.text(networks.size, NamedTextColor.AQUA)
                             ))
                             .appendNewline()
-                        
+
                         for ([type, id] in networks) {
                             builder
                                 .indent(4)
@@ -708,10 +758,10 @@ internal object NovaCommand : Command() {
                                 .appendNewline()
                         }
                     }
-                    
+
                     is NetworkEndPoint -> {
                         val networks = state.getNetworks(node)
-                        
+
                         builder
                             .append(Component.translatable("command.nova.show_network_node_info.end_point.header", buildNodeComponent(node)))
                             .appendNewline().indent(2)
@@ -720,7 +770,7 @@ internal object NovaCommand : Command() {
                                 Component.text(networks.size(), NamedTextColor.AQUA)
                             ))
                             .appendNewline()
-                        
+
                         for ([type, face, id] in networks) {
                             builder
                                 .indent(4)
@@ -736,7 +786,7 @@ internal object NovaCommand : Command() {
                         }
                     }
                 }
-                
+
                 builder
                     .indent(2)
                     .append(
@@ -746,7 +796,7 @@ internal object NovaCommand : Command() {
                         )
                     )
                     .appendNewline()
-                
+
                 for ([type, face, connectedNode] in connectedNodes) {
                     builder
                         .indent(4)
@@ -758,7 +808,7 @@ internal object NovaCommand : Command() {
                         ))
                         .appendNewline()
                 }
-                
+
                 builder
                     .indent(2)
                     .append(Component.translatable(
@@ -766,7 +816,7 @@ internal object NovaCommand : Command() {
                         Component.text(node.linkedNodes.size, NamedTextColor.AQUA)
                     ))
                     .appendNewline()
-                
+
                 for (relatedNode in node.linkedNodes) {
                     builder
                         .indent(4)
@@ -776,7 +826,7 @@ internal object NovaCommand : Command() {
                         ))
                         .appendNewline()
                 }
-                
+
                 builder
                     .indent(2)
                     .append(Component.translatable(
@@ -785,7 +835,7 @@ internal object NovaCommand : Command() {
                             Component.text("true", NamedTextColor.GREEN)
                         else Component.text("false", NamedTextColor.RED)
                     ))
-                
+
                 ctx.source.sender.sendMessage(builder.build())
             } else {
                 ctx.source.sender.sendMessage(Component.translatable(
@@ -798,42 +848,42 @@ internal object NovaCommand : Command() {
             }
         }
     }
-    
+
     private fun toggleHitboxDebugging(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
         HitboxManager.toggleVisualizer(player)
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.hitbox_debug",
             NamedTextColor.GRAY
         ))
     }
-    
+
     private fun toggleEntityColliderDebugging(ctx: CommandContext<CommandSourceStack>) {
         val enabled = !DisplayEntityModelProviderManager.colliderOutlinesEnabled
         DisplayEntityModelProviderManager.colliderOutlinesEnabled = enabled
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.entity_collider_debug.${if (enabled) "on" else "off"}",
             NamedTextColor.GRAY
         ))
     }
-    
+
     private fun showItemTagsMenu(ctx: CommandContext<CommandSourceStack>) {
         itemTagExplorer(ctx.player).open()
     }
-    
+
     private fun showBlockTagsMenu(ctx: CommandContext<CommandSourceStack>) {
         blockTagExplorer(ctx.player).open()
     }
-    
+
     private fun fillArea(ctx: CommandContext<CommandSourceStack>, from: String, to: String) {
         val blockType: BlockType = ctx["block"]
         val blockState = blockType.createBlockData()
-        
+
         val from = ctx.get<BlockPositionResolver>(from).resolve(ctx.source)
         val to = ctx.get<BlockPositionResolver>(to).resolve(ctx.source)
-        
+
         val world = ctx.source.location.world
         val minX = min(from.blockX(), to.blockX())
         val maxX = max(from.blockX(), to.blockX())
@@ -841,11 +891,11 @@ internal object NovaCommand : Command() {
         val maxY = max(from.blockY(), to.blockY())
         val minZ = min(from.blockZ(), to.blockZ())
         val maxZ = max(from.blockZ(), to.blockZ())
-        
+
         for (x in minX..maxX) for (y in minY..maxY) for (z in minZ..maxZ) {
             world.setBlockData(x, y, z, blockState)
         }
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.fill.success", NamedTextColor.GRAY,
             Component.text(minX, NamedTextColor.AQUA),
@@ -857,7 +907,7 @@ internal object NovaCommand : Command() {
             blockType.name.color(NamedTextColor.AQUA)
         ))
     }
-    
+
     private fun giveClientsideStack(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
         val item: ItemType = ctx["item"]
@@ -865,47 +915,47 @@ internal object NovaCommand : Command() {
             player,
             item.createItemStack().unwrap()
         ).asBukkitMirror()
-        
+
         player.inventory.addItemCorrectly(clientSideStack)
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.give_clientside_stack.success",
             NamedTextColor.GRAY,
             item.name.color(NamedTextColor.AQUA)
         ))
     }
-    
+
     private fun copyClientsideStack(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
         val clientsideStack = PacketItems.getClientSideStack(
             player,
             player.inventory.itemInMainHand.unwrap()
         ).asBukkitMirror()
-        
+
         player.inventory.addItemCorrectly(clientsideStack)
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.copy_clientside_stack.success",
             NamedTextColor.GRAY,
             ItemUtils.getName(clientsideStack).color(NamedTextColor.AQUA)
         ))
     }
-    
+
     private fun searchBlockFromPlayer(ctx: CommandContext<CommandSourceStack>) {
         searchBlock(ctx, ctx.player.location.chunk)
     }
-    
+
     private fun searchBlockFromChunk(ctx: CommandContext<CommandSourceStack>) {
         val chunkX: Int = ctx["chunkX"]
         val chunkZ: Int = ctx["chunkZ"]
         val world = ctx.source.location.world
         searchBlock(ctx, world.getChunkAt(chunkX, chunkZ))
     }
-    
+
     private fun searchBlock(ctx: CommandContext<CommandSourceStack>, center: Chunk) {
         val block: BlockType = ctx["block"]
         val range: Int = ctx["range"]
-        
+
         val nmsBlock = block.nmsBlock
         val query: (BlockState) -> Boolean = { it.block == nmsBlock }
         for (xOff in -range..range) {
@@ -916,10 +966,10 @@ internal object NovaCommand : Command() {
                 }
             }
         }
-        
+
         ctx.source.sender.sendMessage(Component.translatable("command.nova.search_block.done", NamedTextColor.GRAY))
     }
-    
+
     private fun sendBlockSearchResult(ctx: CommandContext<CommandSourceStack>, blockName: Component, x: Int, y: Int, z: Int) {
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.search_block.result",
@@ -928,44 +978,44 @@ internal object NovaCommand : Command() {
             Component.text("x=$x, y=$y, z=$z", NamedTextColor.AQUA).clickEvent(ClickEvent.suggestCommand("/tp $x $y $z"))
         ))
     }
-    
+
     private fun openItemInventory(ctx: CommandContext<CommandSourceStack>) {
         ItemsMenu.open(ctx.player)
     }
-    
+
     private fun setRenderDistance(ctx: CommandContext<CommandSourceStack>) {
         val player = ctx.player
         val distance: Int = ctx["distance"]
         player.packetEntityRenderDistance = distance
         FakeEntityManager.updateRenderDistance(player)
-        
+
         ctx.source.sender.sendMessage(Component.translatable(
             "command.nova.render_distance",
             NamedTextColor.GRAY,
             Component.text(distance).color(NamedTextColor.AQUA)
         ))
     }
-    
+
     private fun sendAddons(ctx: CommandContext<CommandSourceStack>) {
         val builder = Component.text()
         val addons = AddonBootstrapper.addons
         builder.append(Component.translatable("command.nova.addons.header", Component.text(addons.size)))
         for ([i, addon] in addons.withIndex()) {
             val meta = addon.pluginMeta
-            
+
             builder.append(
                 Component.text(meta.name, NamedTextColor.GREEN).hoverEvent(HoverEvent.showText(
                     Component.text("§a${meta.name} v${meta.version} by ${meta.authors.joinToString("§f,§a ")}")
                 ))
             )
-            
+
             if (i < addons.size - 1)
                 builder.append(Component.text("§f, "))
         }
-        
+
         ctx.source.sender.sendMessage(builder.build())
     }
-    
+
     private fun resetFiles(ctx: CommandContext<CommandSourceStack>) = runBlocking {
         val path: String = ctx["path"]
         val count = UpdatableFile.reset(path)
@@ -982,7 +1032,7 @@ internal object NovaCommand : Command() {
             ))
         }
     }
-    
+
     private fun forgetElements(ctx: CommandContext<CommandSourceStack>) {
         val regex = WildcardUtils.toRegex(ctx.get<String>("element"))
         var count = 0
@@ -993,10 +1043,10 @@ internal object NovaCommand : Command() {
             }
         }
         KnownRegistryEntries.store()
-        
+
         // forgotten blocks/items need to be cleared from the resource pack and resource lookups
         ResourceGeneration.invalidateResourcesHash()
-        
+
         if (count > 0) {
             ctx.source.sender.sendMessage(Component.translatable(
                 "command.nova.forget.success",
@@ -1010,5 +1060,5 @@ internal object NovaCommand : Command() {
             ))
         }
     }
-    
+
 }

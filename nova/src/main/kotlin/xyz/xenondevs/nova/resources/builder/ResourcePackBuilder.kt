@@ -51,7 +51,9 @@ import xyz.xenondevs.nova.resources.builder.task.SoundOverridesContent
 import xyz.xenondevs.nova.resources.builder.task.TextureContent
 import xyz.xenondevs.nova.resources.builder.task.TextureIconContent
 import xyz.xenondevs.nova.resources.builder.task.TooltipStyleTask
+import xyz.xenondevs.nova.resources.builder.task.CartPackTask
 import xyz.xenondevs.nova.resources.builder.task.VanillaBlockModelOverrideTask
+import xyz.xenondevs.nova.resources.builder.task.VesselPackTask
 import xyz.xenondevs.nova.resources.builder.task.WailaOverlayTextureTask
 import xyz.xenondevs.nova.resources.builder.task.WailaTask
 import xyz.xenondevs.nova.resources.builder.task.basepack.BasePacks
@@ -97,68 +99,68 @@ class ResourcePackBuilder internal constructor(
      */
     val logger: Logger,
 ) {
-    
+
     companion object {
-        
+
         /**
          * The major resource pack format version of the current Minecraft version.
          */
         val PACK_MAJOR_VERSION: Int = SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES).major
-        
+
         /**
          * The minor resource pack format version of the current Minecraft version.
          */
         val PACK_MINOR_VERSION: Int = SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES).minor
-        
-        
+
+
         /**
          * The id of the core resource pack (``nova:core``).
          */
         val CORE_PACK_ID: Key = Key.key("nova", "core")
-        
+
         internal val MCASSETS_ZIP: Path = DATA_FOLDER.resolve("resource_pack/.mcassets.zip")
         private val MCASSETS_DOWNLOAD_MUTEX = Mutex()
-        
+
         /**
          * The registered [ResourcePackConfigurations][ResourcePackConfiguration] by their [id][Key].
          */
         val configurations: Map<Key, ResourcePackConfiguration>
             field: MutableMap<Key, ResourcePackConfiguration> = ConcurrentHashMap()
-        
+
         init {
             register(CORE_PACK_ID) {
                 registerBuildData(::BasePacks)
                 registerTask(BasePacks::Include)
-                
+
                 registerBuildData(::BlockStateContent)
                 registerTask(BlockStateContent::PreLoadAll)
                 registerTask(BlockStateContent::Write)
-                
+
                 registerBuildData(::FontContent)
                 registerTask(FontContent::LoadAll)
                 registerTask(FontContent::Write)
-                
+
                 registerBuildData(::MovedFontContent)
                 registerTask(MovedFontContent::Write)
-                
+
                 registerBuildData(::TextureIconContent)
                 registerTask(TextureIconContent::Write)
-                
+
                 registerBuildData(::ItemModelContent)
                 registerTask(ItemModelContent::GenerateItemDefinitions)
                 registerTask(ItemModelContent::Write)
-                
+
                 registerBuildData(::ModelContent)
                 registerTask(ModelContent::LoadCustom)
                 registerTask(ModelContent::Write)
-                
+
                 registerBuildData(::LanguageContent)
                 registerTask(LanguageContent::LoadAll)
                 registerTask(LanguageContent::Write)
-                
+
                 registerBuildData(::SoundOverridesContent)
                 registerTask(SoundOverridesContent::Write)
-                
+
                 registerTask(::AtlasTask)
                 registerTask(::BossBarOverlayTask)
                 registerTask(::GuiTextureTask)
@@ -167,6 +169,12 @@ class ResourcePackBuilder internal constructor(
                 registerTask(::WailaTask)
                 registerTask(::BlockModelTask)
                 registerTask(::VanillaBlockModelOverrideTask)
+                registerTask<ModelContent> { builder -> VesselPackTask(builder) }
+                registerTask<ModelContent> { builder -> CartPackTask(builder) }
+                registerTask<ModelContent> { builder -> xyz.xenondevs.nova.resources.builder.task.EnginePackTask(builder) }
+                registerTask { builder: ResourcePackBuilder -> xyz.xenondevs.nova.resources.builder.task.WailaIconTask(builder) }
+                registerTask<ModelContent> { builder -> xyz.xenondevs.nova.resources.builder.task.FluidIconTask(builder) }
+                registerTask<ModelContent> { builder -> xyz.xenondevs.nova.resources.builder.task.ModelFaceCulling.Task(this, builder) }
                 registerTask(::EntityVariantTask)
                 registerTask(::EquipmentTask)
                 registerTask(::ExtractTask)
@@ -175,7 +183,7 @@ class ResourcePackBuilder internal constructor(
                 registerTask(::CharSizeCalculator)
                 registerTask(::PackMcMetaTask)
                 registerTask(::NoHandAnimationTask)
-                
+
                 registerResourceFilters(MAIN_CONFIG.entry<List<ResourceFilter>>("resource_pack", "generation", "resource_filters"))
                 registerResourceFilters(MAIN_CONFIG.entry<Boolean>("overlay", "bossbar", "enabled").map { enabled ->
                     if (!enabled) {
@@ -195,11 +203,11 @@ class ResourcePackBuilder internal constructor(
                         )
                     } else emptyList()
                 })
-                
+
                 registerPostBuildHook { ResourceLookups.storeAll() }
             }
         }
-        
+
         /**
          * Registers a new [ResourcePackConfiguration] with [id] and [configures][configure] it.
          * @throws IllegalArgumentException If [id] is already in use.
@@ -208,7 +216,7 @@ class ResourcePackBuilder internal constructor(
             require(id !in configurations) { "Id ${id.asString()} is already in use" }
             configurations[id] = ResourcePackConfiguration(id).apply(configure)
         }
-        
+
         /**
          * [Configures][configure] the existing [ResourcePackConfiguration] under [id].
          * @throws IllegalArgumentException If there is no [ResourcePackConfiguration] registered for [id].
@@ -218,7 +226,7 @@ class ResourcePackBuilder internal constructor(
             requireNotNull(configuration) { "No ResourcePackBuilderFactory registered for id ${id.asString()}" }
             configuration.configure()
         }
-        
+
         /**
          * Creates a new [ResourcePackBuilder] using the configuration under [id].
          * @throws IllegalArgumentException If there is no [ResourcePackConfiguration] registered for [id].
@@ -228,7 +236,7 @@ class ResourcePackBuilder internal constructor(
             requireNotNull(configuration) { "No ResourcePackBuilderFactory registered for id ${id.asString()}" }
             return configuration.create(extraListener)
         }
-        
+
         /**
          * Builds and uploads the resource pack with the specified [id].
          *
@@ -243,13 +251,13 @@ class ResourcePackBuilder internal constructor(
             val bin = builder.build()
             AutoUploadManager.uploadPack(id, bin)
             AutoCopier.copyToDestinations(id, bin)
-            
+
             if (sendToPlayers)
                 ResourcePackManager.handlePackUpdated(id)
-            
+
             builder.postBuildHooks.forEach { it() }
         }
-        
+
         private suspend fun downloadMcAssets(): Unit = MCASSETS_DOWNLOAD_MUTEX.withLock {
             val mcVersion = ServerBuildInfo.buildInfo().minecraftVersionId()
             if (!MCASSETS_ZIP.exists() || PermanentStorage.retrieve<String>("minecraft_assets_version") != mcVersion) {
@@ -271,22 +279,22 @@ class ResourcePackBuilder internal constructor(
                     }, ex)
                 }
                 PermanentStorage.store("minecraft_assets_version", mcVersion)
-                
+
                 // cleanup legacy folder
                 DATA_FOLDER.resolve("resource_pack/.mcassets").toFile().deleteRecursively()
             }
         }
-        
+
     }
-    
+
     private lateinit var fs: FileSystem
     private val buildDir: Path
         get() = fs.rootDirectories.first()
-    
+
     private lateinit var vanillaFs: FileSystem
     private val vanillaDir: Path
         get() = vanillaFs.rootDirectories.first()
-    
+
     @PublishedApi
     internal lateinit var data: List<PackBuildData>
     internal lateinit var tasks: Map<BuildStage, List<PackTask>>
@@ -294,21 +302,21 @@ class ResourcePackBuilder internal constructor(
     internal lateinit var postProcessors: List<PackPostProcessor>
     internal lateinit var resourceFilters: Map<ResourceFilter.Stage, List<ResourceFilter>>
     internal lateinit var postBuildHooks: List<() -> Unit>
-    
+
     private val taskTimes = HashMap<PackTask, Duration>()
     private var totalTime: Duration = Duration.ZERO
-    
+
     /**
      * The [AssetPacks][AssetPack] of all addons.
      */
     lateinit var assetPacks: List<AssetPack> private set
-    
+
     internal suspend fun build(): ByteArray {
         logger.info("Building resource pack ${id.asString()}")
         buildPackPreWorld()
         return buildPackPostWorld()
     }
-    
+
     internal suspend fun buildPackPreWorld() {
         fs = Jimfs.newFileSystem(Configuration.unix())
         try {
@@ -327,7 +335,7 @@ class ResourcePackBuilder internal constructor(
             throw t
         }
     }
-    
+
     internal suspend fun buildPackPostWorld(): ByteArray {
         check(fs.isOpen) { "FileSystem is closed" }
         fs.use {
@@ -347,7 +355,7 @@ class ResourcePackBuilder internal constructor(
             }
         }
     }
-    
+
     @Suppress("RemoveExplicitTypeArguments")
     private fun loadAssetPacks(): List<AssetPack> {
         return buildList<Triple<String, Path, String>> {
@@ -363,7 +371,7 @@ class ResourcePackBuilder internal constructor(
             }
         }
     }
-    
+
     private fun logTaskOrder() {
         logger.info("Tasks (${tasks.values.sumOf(List<*>::size)}):")
         for ([stage, tasks] in tasks) {
@@ -374,11 +382,11 @@ class ResourcePackBuilder internal constructor(
             }
         }
     }
-    
+
     private suspend fun runTaskTimed(task: PackTask) {
         taskTimes[task] = measureTime { task.run() }
     }
-    
+
     private fun logTaskTimes() {
         logger.info("Resource pack built in ${totalTime.toString(SECONDS, 1)}:")
         taskTimes.entries.asSequence()
@@ -386,13 +394,13 @@ class ResourcePackBuilder internal constructor(
             .take(5)
             .forEach { [task, time] -> logger.info("  ${task::class.simpleNestedName}: ${time.toString(SECONDS, 1)}") }
     }
-    
+
     /**
      * Gets the resource filters for the specified [ResourceFilter.Stage].
      */
     fun getResourceFilters(stage: ResourceFilter.Stage): List<ResourceFilter> =
         resourceFilters[stage] ?: emptyList()
-    
+
     /**
      * Retrieves the instantiated [PackBuildData] of the specified type.
      *
@@ -403,38 +411,38 @@ class ResourcePackBuilder internal constructor(
             ?: throw IllegalArgumentException("No holder of type ${T::class.simpleName} is present")
         return holder as T
     }
-    
+
     /**
      * Creates a [Lazy] that retrieves an instantiated [PackBuildData] of the specified type.
      */
     inline fun <reified T : PackBuildData> getBuildDataLazily(): Lazy<T> = lazy { getBuildData<T>() }
-    
+
     /**
      * Searches for a file under [path] in both the resource pack and vanilla minecraft assets,
      * returning the [Path] if it exists or `null` if it doesn't.
      */
     fun findOrNull(path: ResourcePath<*>): Path? =
         resolve(path).takeIf(Path::exists) ?: resolveVanilla(path).takeIf(Path::exists)
-    
+
     /**
      * Searches for a file under [path] in both the resource pack and vanilla minecraft assets,
      * returning the [Path] if it exists or throwing an [IllegalArgumentException] if it doesn't.
      */
     fun findOrThrow(path: ResourcePath<*>): Path =
         findOrNull(path) ?: throw IllegalArgumentException("Resource not found: ${path.filePath}")
-    
+
     /**
      * Resolves the file under [path] in the vanilla minecraft assets.
      */
     fun resolveVanilla(path: ResourcePath<*>): Path =
         vanillaDir.resolve(path.filePath)
-    
+
     /**
      * Resolves the corresponding `.mcmeta` file for the specified [path] in the vanilla minecraft assets.
      */
     fun resolveVanillaMeta(path: ResourcePath<ResourceType.HasMcMeta>): Path =
         vanillaDir.resolve("${path.filePath}.mcmeta")
-    
+
     /**
      * Resolves the file under [path] in the vanilla minecraft assets.
      *
@@ -442,19 +450,19 @@ class ResourcePackBuilder internal constructor(
      */
     fun resolveVanilla(path: String): Path =
         vanillaDir.resolve(path)
-    
+
     /**
      * Resolves the file under [path] in the resource pack.
      */
     fun resolve(path: ResourcePath<*>): Path =
         buildDir.resolve(path.filePath)
-    
+
     /**
      * Resolves the corresponding `.mcmeta` file for the specified [path].
      */
     fun resolveMeta(path: ResourcePath<ResourceType.HasMcMeta>): Path =
         buildDir.resolve("${path.filePath}.mcmeta")
-    
+
     /**
      * Resolves the file under [path] in the resource pack.
      *
@@ -462,7 +470,7 @@ class ResourcePackBuilder internal constructor(
      */
     fun resolve(path: String): Path =
         buildDir.resolve(path)
-    
+
     /**
      * Deserializes the JSON content of the file under [path] in the resource pack
      * to [V] using [json], or returns `null` if the file does not exist.
@@ -471,7 +479,7 @@ class ResourcePackBuilder internal constructor(
         val file = resolve(path)
         return if (file.exists()) file.readJson(json) else null
     }
-    
+
     /**
      * Deserializes the JSON content of the file under [path] in the vanilla minecraft assets
      * to [V] using [json], or returns `null` if the file does not exist.
@@ -480,7 +488,7 @@ class ResourcePackBuilder internal constructor(
         val file = resolveVanilla(path)
         return if (file.exists()) file.readJson(json) else null
     }
-    
+
     /**
      * Deserializes the JSON content of the file under [path] in the vanilla minecraft assets.
      * to [V] using [json], or returns `null` if the file does not exist.
@@ -495,10 +503,10 @@ class ResourcePackBuilder internal constructor(
                 logger.error("An exception occurred trying to parse $file", e)
             }
         }
-        
+
         return null
     }
-    
+
     /**
      * Serializes [value] to JSON using [json] and writes it to the file
      * under [path], creating parent directories if necessary.
@@ -508,7 +516,7 @@ class ResourcePackBuilder internal constructor(
         file.parent.createDirectories()
         file.writeJson(value, json)
     }
-    
+
     /**
      * Serializes [value] to JSON using [json] and writes it to the
      * corresponding `.mcmeta` file for the specified [path], creating parent directories if necessary.
@@ -518,7 +526,7 @@ class ResourcePackBuilder internal constructor(
         file.parent.createDirectories()
         file.writeJson(value, json)
     }
-    
+
     /**
      * Writes the [image] to the file under [path], creating parent directories if necessary.
      */
@@ -527,5 +535,5 @@ class ResourcePackBuilder internal constructor(
         file.parent.createDirectories()
         file.writeImage(image, "PNG")
     }
-    
+
 }

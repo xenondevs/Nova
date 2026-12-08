@@ -7,6 +7,7 @@ import org.bukkit.block.data.BlockData
 import org.bukkit.block.data.Directional
 import org.bukkit.block.data.type.DaylightDetector
 import org.bukkit.block.data.type.DriedGhast
+import org.bukkit.inventory.ItemType
 import xyz.xenondevs.commons.provider.plus
 import xyz.xenondevs.nova.initialize.InternalInit
 import xyz.xenondevs.nova.registry.NovaRegistrar
@@ -33,6 +34,12 @@ internal object DefaultWailaIconProviders {
         iconProvider { blockState ->
             blockState.blockType.itemTypeOrNull?.let(WailaIcon::Item)
         }
+    }
+
+    val WATER_BUCKET = NovaRegistrar.wailaIconProvider<BlockData>("water_bucket") {
+        priority = -1
+        blocks = registryEntrySetOf(BlockTypeEntries.WATER)
+        iconProvider { WailaIcon.Item(ItemType.WATER_BUCKET) }
     }
     
     val BLOCK_STATE = NovaRegistrar.wailaIconProvider("block_state") {
