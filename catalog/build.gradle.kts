@@ -9,11 +9,13 @@ catalog {
         version("nova", project.version.toString())
         version("origami", origamiLibs.versions.origami.get())
         
-        val versionRegex = Regex("""(\d+\.\d+(?:\.\d+)?(?:-(?:rc|pre|snapshot)-\d+)?).*""")
+        val versionRegex = Regex("""(\d+\.\d+(?:\.\d+)?(?:-(?:rc|pre|snapshot)-\d+)?)\.(?:\+|build\..+)""")
         val paperVersion = libs.versions.paper.get()
-        val mcVersion = versionRegex.matchEntire(paperVersion)!!.groupValues[1]
+        val match = versionRegex.matchEntire(paperVersion)
+            ?: error("Unrecognized Paper version '$paperVersion', expected a format like '26.3.build.+' or '26.3-rc-1.+'")
+        val mcVersion = match.groupValues[1]
         version("paper", paperVersion)
-        version("minecraft",  mcVersion)
+        version("minecraft", mcVersion)
         
         plugin("kotlin", "org.jetbrains.kotlin.jvm").versionRef("kotlin")
         plugin("kotlinx.serialization", "org.jetbrains.kotlin.plugin.serialization").versionRef("kotlin")

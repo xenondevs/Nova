@@ -87,8 +87,10 @@ origami {
 }
 
 val mcVersion = libs.versions.paper.map {
-    val versionRegex = Regex("""(\d+\.\d+(?:\.\d+)?(?:-(?:rc|pre|snapshot)-\d+)?).*""")
-    versionRegex.matchEntire(it)!!.groupValues[1]
+    val versionRegex = Regex("""(\d+\.\d+(?:\.\d+)?(?:-(?:rc|pre|snapshot)-\d+)?)\.(?:\+|build\..+)""")
+    val match = versionRegex.matchEntire(it)
+        ?: error("Unrecognized Paper version '$it', expected a format like '26.3.build.+' or '26.3-rc-1.+'")
+    match.groupValues[1]
 }
 
 origami {
