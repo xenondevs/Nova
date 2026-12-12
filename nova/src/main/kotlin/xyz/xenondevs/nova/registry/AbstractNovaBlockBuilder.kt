@@ -21,6 +21,7 @@ import xyz.xenondevs.commons.provider.flatten
 import xyz.xenondevs.commons.provider.mutableProvider
 import xyz.xenondevs.commons.provider.uninitializedProvider
 import xyz.xenondevs.nova.config.CONFIGS
+import xyz.xenondevs.nova.registry.alias.BlockTypeEntry
 import xyz.xenondevs.nova.registry.tags.BlockTypeTags
 import xyz.xenondevs.nova.resources.builder.layout.block.BackingStateCategory
 import xyz.xenondevs.nova.resources.builder.layout.block.BlockModelLayout
@@ -29,7 +30,6 @@ import xyz.xenondevs.nova.resources.builder.layout.block.BlockSelectorScope
 import xyz.xenondevs.nova.resources.builder.layout.item.ItemModelDefinitionBuilder
 import xyz.xenondevs.nova.resources.builder.model.ModelBuilder
 import xyz.xenondevs.nova.resources.builder.task.BlockModelTask
-import xyz.xenondevs.nova.serialization.kotlinx.BlockTypeEntrySerializer
 import xyz.xenondevs.nova.util.bukkitBlockData
 import xyz.xenondevs.nova.util.nmsBlock
 import xyz.xenondevs.nova.util.nmsBlockState
@@ -335,8 +335,7 @@ internal abstract class AbstractNovaBlockBuilder<T : NovaBlock>(
 
 @Serializable
 internal data class ProtoBlockState(
-    @Serializable(with = BlockTypeEntrySerializer::class)
-    val entry: RegistryEntry.Paper<BlockType>,
+    val entry: BlockTypeEntry,
     val properties: Map<String, String>
 ) {
     
