@@ -17,6 +17,7 @@ import xyz.xenondevs.nova.initialize.InternalInit
 import xyz.xenondevs.nova.integration.protection.ProtectionManager
 import xyz.xenondevs.nova.util.CubeFaceSet
 import xyz.xenondevs.nova.util.concurrent.checkServerThread
+import xyz.xenondevs.nova.util.levelChunk
 import xyz.xenondevs.nova.util.registerEvents
 import xyz.xenondevs.nova.util.runTaskTimer
 import xyz.xenondevs.nova.world.ChunkPos
@@ -206,6 +207,13 @@ object NetworkManager : Listener {
      */
     fun getNodes(chunk: Chunk): NetworkNodeSnapshot {
         checkServerThread()
+        
+        // load all pending tile entities (needed in case of proto chunks due to retrogen)
+        val levelChunk = chunk.levelChunk
+        for (pos in levelChunk.blockEntitiesPos) {
+            levelChunk.getBlockEntity(pos)
+        }
+        
         return nodeProviders.fold(NetworkNodeSnapshot.EMPTY) { snapshot, provider ->
             snapshot + provider.getNodes(chunk)
         }
