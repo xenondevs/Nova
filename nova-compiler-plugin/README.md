@@ -10,7 +10,6 @@ The inspections are reported as compiler warnings during normal Kotlin compilati
 - `NOVA_MATERIAL_USAGE`: Using Bukkit's legacy `Material` API instead of `ItemType` or `BlockType`.
 - `NOVA_KEY_TO_STRING`: Calling `Key.toString()` explicitly or through string interpolation instead of `asString()`.
   `NamespacedKey` is excluded because its string representation is defined.
-- `NOVA_TYPED_KEY_AS_KEY`: Relying on `TypedKey` implementing `Key`.
 
 Inspections can be suppressed using Kotlin's standard `@Suppress` annotation and the diagnostic
 name, for example `@Suppress("NOVA_MATERIAL_USAGE")`.
