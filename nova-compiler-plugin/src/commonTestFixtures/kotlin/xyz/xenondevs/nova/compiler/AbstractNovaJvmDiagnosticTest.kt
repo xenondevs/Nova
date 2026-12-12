@@ -28,6 +28,12 @@ abstract class AbstractNovaJvmDiagnosticTest : DevKitJvmDiagnosticTest({
         configureTestDataLibrary(TestDataLibraries.novaRegistry) { true }
         useAdditionalSourceProviders(::NovaHelpersProvider.bind(listOf(Helper.NovaItem)))
     }
+    forTestsMatching("*/serializableRegistryAlias/*") {
+        configureTestDataLibrary(TestDataLibraries.novaRegistry) { true }
+    }
+    forTestsMatching("*/implicitPolymorphicInterface/*") {
+        configureTestDataLibrary(TestDataLibraries.novaRegistry) { true }
+    }
     forTestsMatching("*/materialUsage/*") {
         useAdditionalSourceProviders(::NovaHelpersProvider.bind(listOf(Helper.Material)))
     }
