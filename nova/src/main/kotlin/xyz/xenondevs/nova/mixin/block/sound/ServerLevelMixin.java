@@ -30,7 +30,8 @@ abstract class ServerLevelMixin {
         var level = (ServerLevel) (Object) this;
         var block = level.getWorld().getBlockAt(pos.getX(), pos.getY(), pos.getZ());
         var soundGroup = BlockUtilsKt.getNovaSoundGroup(block);
-        if (soundGroup == null)
+        var newSound = soundGroup.getBreakSound();
+        if (newSound == null)
             return;
         
         var volume = soundGroup.getBreakVolume();
@@ -39,7 +40,7 @@ abstract class ServerLevelMixin {
             ? PacketBlocks.getClientSideState(serverBlockState)
             : null;
         var oldSound = clientBlockState != null
-            ? clientBlockState.getSoundType().getBreakSound().location().toString()
+            ? SoundEngine.getSoundSet(clientBlockState).breakSound().map(sound -> sound.value().location().toString()).orElse("")
             : "";
         
         SoundEngine.broadcastIfOverridden(
@@ -49,7 +50,7 @@ abstract class ServerLevelMixin {
             pos.getZ() + 0.5,
             volume > 1 ? 16 * volume : 16.0,
             oldSound,
-            soundGroup.getBreakSound(),
+            newSound,
             volume,
             soundGroup.getBreakPitch(),
             SoundSource.BLOCKS

@@ -2,7 +2,7 @@ package xyz.xenondevs.nova.registry
 
 import io.papermc.paper.registry.RegistryKey
 import net.minecraft.core.ClientAsset
-import net.minecraft.resources.RegistryOps
+import net.minecraft.core.HolderGetter
 import net.minecraft.world.entity.animal.chicken.ChickenVariant
 import net.minecraft.world.entity.animal.cow.CowVariant
 import net.minecraft.world.entity.animal.feline.CatVariant
@@ -66,7 +66,7 @@ internal abstract class AbstractEntityVariantBuilder<T : Keyed, NMS : Any, L : E
     internal abstract fun build(modelType: M, layout: L, spawnConditions: SpawnPrioritySelectors): NMS
     
     @Suppress("UNCHECKED_CAST")
-    override fun build(lookup: RegistryOps.RegistryInfoLookup): NMS {
+    override fun build(lookup: HolderGetter.Provider): NMS {
         val layout = ResourceLookups.entityVariantAssets[registryKey.key() to id]
             ?: throw IllegalStateException("Missing variant assets for ${id.key().asString()} in lookup")
         val spawnConditions = configureSpawnConditions?.let { SpawnConditionsBuilderImpl(lookup).apply(it).build() }

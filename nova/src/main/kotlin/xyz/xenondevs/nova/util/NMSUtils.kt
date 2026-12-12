@@ -24,7 +24,6 @@ import net.minecraft.core.Rotations
 import net.minecraft.core.WritableRegistry
 import net.minecraft.network.protocol.Packet
 import net.minecraft.resources.Identifier
-import net.minecraft.resources.RegistryOps.RegistryInfoLookup
 import net.minecraft.resources.ResourceKey
 import net.minecraft.server.dedicated.DedicatedServer
 import net.minecraft.server.level.ServerLevel
@@ -34,8 +33,8 @@ import net.minecraft.tags.TagKey
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.item.ItemEntity
-import net.minecraft.world.item.ItemStackTemplate
 import net.minecraft.world.item.ItemInstance
+import net.minecraft.world.item.ItemStackTemplate
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
@@ -507,7 +506,7 @@ inline fun Level.captureDrops(run: () -> Unit): List<ItemEntity> {
     }
 }
 
-fun <T> Either<T, T>.take(): T {
+fun <T : Any> Either<T, T>.take(): T {
     return left().orElse(null) ?: right().get()
 }
 
@@ -727,7 +726,7 @@ fun <T : Any> RegistryAccess.getValueOrThrow(key: ResourceKey<T>): T {
     return get(key).get().value()
 }
 
-fun <T : Any> RegistryInfoLookup.lookupGetterOrThrow(key: ResourceKey<Registry<T>>): HolderGetter<T> {
+fun <T : Any> HolderGetter.Provider.lookupGetterOrThrow(key: ResourceKey<Registry<T>>): HolderGetter<T> {
     return lookup(key).getOrNull() ?: throw IllegalArgumentException("Registry not found: $key")
 }
 

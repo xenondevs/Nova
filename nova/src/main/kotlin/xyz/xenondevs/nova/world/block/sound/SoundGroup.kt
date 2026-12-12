@@ -2,25 +2,54 @@
 
 package xyz.xenondevs.nova.world.block.sound
 
+import net.minecraft.core.Holder
+import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceKey
 import net.minecraft.sounds.SoundEvent
-import net.minecraft.world.level.block.SoundType
+import net.minecraft.world.level.block.sounds.BlockSoundSet
+import net.minecraft.world.level.block.sounds.BlockSoundSets
 import org.bukkit.Location
 import org.bukkit.SoundCategory
 import org.bukkit.block.Block
 import org.bukkit.craftbukkit.CraftSound
 import org.bukkit.craftbukkit.CraftSoundGroup
+import xyz.xenondevs.nova.util.REGISTRY_ACCESS
 import xyz.xenondevs.nova.util.center
+import xyz.xenondevs.nova.util.getValueOrThrow
+import java.util.*
+import kotlin.jvm.optionals.getOrNull
 import org.bukkit.SoundGroup as BukkitSoundGroup
 
 // TODO: Migrate to Bukkit's SoundGroup once Paper supports inlined sounds properly (https://github.com/PaperMC/Paper/pull/14152)
+// TODO: Allow registering custom sound groups in the block_sound_set registry once Paper exposes a registry key for it
 
 /**
  * Groups block break-, step-, place-, hit-, and fall sounds.
+ *
+ * A sound group is either a reference to an entry of the data-driven `minecraft:block_sound_set` registry
+ * (such as the vanilla sound groups in the companion object), whose values are resolved lazily,
+ * or a custom sound group that is not registered.
  */
-class SoundGroup internal constructor(
-    internal val nmsSoundType: SoundType
+class SoundGroup private constructor(
+    internal val key: ResourceKey<BlockSoundSet>?,
+    private val directSoundSet: BlockSoundSet?
 ) {
+    
+    /**
+     * A [Holder] of the underlying [BlockSoundSet] if this sound group is not registered, otherwise `null`.
+     */
+    internal val directHolder: Holder<BlockSoundSet>? = directSoundSet?.let(Holder<BlockSoundSet>::direct)
+    
+    /**
+     * The underlying [BlockSoundSet], resolved from the registry if this sound group is registered.
+     */
+    internal val nmsSoundSet: BlockSoundSet
+        get() = directSoundSet ?: REGISTRY_ACCESS.getValueOrThrow(key!!)
+    
+    internal constructor(key: ResourceKey<BlockSoundSet>) : this(key, null)
+    
+    internal constructor(soundSet: BlockSoundSet) : this(null, soundSet)
     
     /**
      * Creates a sound group with the given base [volume] and [pitch] using
@@ -29,62 +58,62 @@ class SoundGroup internal constructor(
     constructor(
         volume: Float,
         pitch: Float,
-        breakSound: String,
-        stepSound: String,
-        placeSound: String,
-        hitSound: String,
-        fallSound: String
-    ) : this(SoundType(
+        breakSound: String?,
+        stepSound: String?,
+        placeSound: String?,
+        hitSound: String?,
+        fallSound: String?
+    ) : this(BlockSoundSet(
         volume,
         pitch,
-        SoundEvent.createVariableRangeEvent(Identifier.parse(breakSound)),
-        SoundEvent.createVariableRangeEvent(Identifier.parse(stepSound)),
-        SoundEvent.createVariableRangeEvent(Identifier.parse(placeSound)),
-        SoundEvent.createVariableRangeEvent(Identifier.parse(hitSound)),
-        SoundEvent.createVariableRangeEvent(Identifier.parse(fallSound))
+        soundEventHolder(breakSound),
+        soundEventHolder(stepSound),
+        soundEventHolder(placeSound),
+        soundEventHolder(hitSound),
+        soundEventHolder(fallSound)
     ))
     
     /**
      * The base volume of this sound group.
      */
     val volume: Float
-        get() = nmsSoundType.volume
+        get() = nmsSoundSet.volume
     
     /**
      * The base pitch of this sound group.
      */
     val pitch: Float
-        get() = nmsSoundType.pitch
+        get() = nmsSoundSet.pitch
     
     /**
-     * The sound played when the block is broken.
+     * The sound played when the block is broken, or `null` if there is none.
      */
-    val breakSound: String
-        get() = nmsSoundType.breakSound.location.toString()
+    val breakSound: String?
+        get() = nmsSoundSet.breakSound.toSoundName()
     
     /**
-     * The sound played when stepping on the block.
+     * The sound played when stepping on the block, or `null` if there is none.
      */
-    val stepSound: String
-        get() = nmsSoundType.stepSound.location.toString()
+    val stepSound: String?
+        get() = nmsSoundSet.stepSound.toSoundName()
     
     /**
-     * The sound played when the block is placed.
+     * The sound played when the block is placed, or `null` if there is none.
      */
-    val placeSound: String
-        get() = nmsSoundType.placeSound.location.toString()
+    val placeSound: String?
+        get() = nmsSoundSet.placeSound.toSoundName()
     
     /**
-     * The sound played while the block is being broken.
+     * The sound played while the block is being broken, or `null` if there is none.
      */
-    val hitSound: String
-        get() = nmsSoundType.hitSound.location.toString()
+    val hitSound: String?
+        get() = nmsSoundSet.hitSound.toSoundName()
     
     /**
-     * The sound played when an entity lands on the block.
+     * The sound played when an entity lands on the block, or `null` if there is none.
      */
-    val fallSound: String
-        get() = nmsSoundType.fallSound.location.toString()
+    val fallSound: String?
+        get() = nmsSoundSet.fallSound.toSoundName()
     
     val breakVolume: Float
         get() = (volume + 1f) / 2f
@@ -112,7 +141,7 @@ class SoundGroup internal constructor(
     }
     
     fun playBreakSound(location: Location) {
-        location.world!!.playSound(location, breakSound, SoundCategory.BLOCKS, breakVolume, breakPitch)
+        playSound(location, breakSound, breakVolume, breakPitch)
     }
     
     fun playStepSound(block: Block) {
@@ -120,7 +149,7 @@ class SoundGroup internal constructor(
     }
     
     fun playStepSound(location: Location) {
-        location.world!!.playSound(location, stepSound, SoundCategory.BLOCKS, stepVolume, stepPitch)
+        playSound(location, stepSound, stepVolume, stepPitch)
     }
     
     fun playPlaceSound(block: Block) {
@@ -128,7 +157,7 @@ class SoundGroup internal constructor(
     }
     
     fun playPlaceSound(location: Location) {
-        location.world!!.playSound(location, placeSound, SoundCategory.BLOCKS, placeVolume, placePitch)
+        playSound(location, placeSound, placeVolume, placePitch)
     }
     
     fun playHitSound(block: Block) {
@@ -136,7 +165,7 @@ class SoundGroup internal constructor(
     }
     
     fun playHitSound(location: Location) {
-        location.world!!.playSound(location, hitSound, SoundCategory.BLOCKS, hitVolume, hitPitch)
+        playSound(location, hitSound, hitVolume, hitPitch)
     }
     
     fun playFallSound(block: Block) {
@@ -144,168 +173,195 @@ class SoundGroup internal constructor(
     }
     
     fun playFallSound(location: Location) {
-        location.world!!.playSound(location, fallSound, SoundCategory.BLOCKS, fallVolume, fallPitch)
+        playSound(location, fallSound, fallVolume, fallPitch)
     }
     
-    override fun equals(other: Any?): Boolean = other is SoundGroup && nmsSoundType == other.nmsSoundType
-    override fun hashCode(): Int = nmsSoundType.hashCode()
+    private fun playSound(location: Location, sound: String?, volume: Float, pitch: Float) {
+        if (sound == null)
+            return
+        location.world!!.playSound(location, sound, SoundCategory.BLOCKS, volume, pitch)
+    }
+    
+    override fun equals(other: Any?): Boolean =
+        other is SoundGroup && key == other.key && directSoundSet == other.directSoundSet
+    
+    override fun hashCode(): Int = Objects.hash(key, directSoundSet)
+    
+    override fun toString(): String = key?.identifier()?.toString() ?: directSoundSet.toString()
     
     companion object {
         
+        /**
+         * A sound group without any sounds.
+         */
+        val EMPTY: SoundGroup = SoundGroup(BlockSoundSet.EMPTY)
+        
         //<editor-fold desc="vanilla sound groups", defaultstate="collapsed">
-        val EMPTY: SoundGroup = from(SoundType.EMPTY)
-        val WOOD: SoundGroup = from(SoundType.WOOD)
-        val GRAVEL: SoundGroup = from(SoundType.GRAVEL)
-        val GRASS: SoundGroup = from(SoundType.GRASS)
-        val LILY_PAD: SoundGroup = from(SoundType.LILY_PAD)
-        val STONE: SoundGroup = from(SoundType.STONE)
-        val METAL: SoundGroup = from(SoundType.METAL)
-        val GLASS: SoundGroup = from(SoundType.GLASS)
-        val WOOL: SoundGroup = from(SoundType.WOOL)
-        val SAND: SoundGroup = from(SoundType.SAND)
-        val SNOW: SoundGroup = from(SoundType.SNOW)
-        val POWDER_SNOW: SoundGroup = from(SoundType.POWDER_SNOW)
-        val LADDER: SoundGroup = from(SoundType.LADDER)
-        val ANVIL: SoundGroup = from(SoundType.ANVIL)
-        val SLIME_BLOCK: SoundGroup = from(SoundType.SLIME_BLOCK)
-        val HONEY_BLOCK: SoundGroup = from(SoundType.HONEY_BLOCK)
-        val WET_GRASS: SoundGroup = from(SoundType.WET_GRASS)
-        val CORAL_BLOCK: SoundGroup = from(SoundType.CORAL_BLOCK)
-        val BAMBOO: SoundGroup = from(SoundType.BAMBOO)
-        val BAMBOO_SAPLING: SoundGroup = from(SoundType.BAMBOO_SAPLING)
-        val SCAFFOLDING: SoundGroup = from(SoundType.SCAFFOLDING)
-        val SWEET_BERRY_BUSH: SoundGroup = from(SoundType.SWEET_BERRY_BUSH)
-        val CROP: SoundGroup = from(SoundType.CROP)
-        val HARD_CROP: SoundGroup = from(SoundType.HARD_CROP)
-        val VINE: SoundGroup = from(SoundType.VINE)
-        val NETHER_WART: SoundGroup = from(SoundType.NETHER_WART)
-        val LANTERN: SoundGroup = from(SoundType.LANTERN)
-        val STEM: SoundGroup = from(SoundType.STEM)
-        val NYLIUM: SoundGroup = from(SoundType.NYLIUM)
-        val FUNGUS: SoundGroup = from(SoundType.FUNGUS)
-        val ROOTS: SoundGroup = from(SoundType.ROOTS)
-        val SHROOMLIGHT: SoundGroup = from(SoundType.SHROOMLIGHT)
-        val WEEPING_VINES: SoundGroup = from(SoundType.WEEPING_VINES)
-        val TWISTING_VINES: SoundGroup = from(SoundType.TWISTING_VINES)
-        val SOUL_SAND: SoundGroup = from(SoundType.SOUL_SAND)
-        val SOUL_SOIL: SoundGroup = from(SoundType.SOUL_SOIL)
-        val BASALT: SoundGroup = from(SoundType.BASALT)
-        val WART_BLOCK: SoundGroup = from(SoundType.WART_BLOCK)
-        val NETHERRACK: SoundGroup = from(SoundType.NETHERRACK)
-        val NETHER_BRICKS: SoundGroup = from(SoundType.NETHER_BRICKS)
-        val NETHER_SPROUTS: SoundGroup = from(SoundType.NETHER_SPROUTS)
-        val NETHER_ORE: SoundGroup = from(SoundType.NETHER_ORE)
-        val BONE_BLOCK: SoundGroup = from(SoundType.BONE_BLOCK)
-        val NETHERITE_BLOCK: SoundGroup = from(SoundType.NETHERITE_BLOCK)
-        val ANCIENT_DEBRIS: SoundGroup = from(SoundType.ANCIENT_DEBRIS)
-        val LODESTONE: SoundGroup = from(SoundType.LODESTONE)
-        val CHAIN: SoundGroup = from(SoundType.CHAIN)
-        val NETHER_GOLD_ORE: SoundGroup = from(SoundType.NETHER_GOLD_ORE)
-        val GILDED_BLACKSTONE: SoundGroup = from(SoundType.GILDED_BLACKSTONE)
-        val CANDLE: SoundGroup = from(SoundType.CANDLE)
-        val AMETHYST: SoundGroup = from(SoundType.AMETHYST)
-        val AMETHYST_CLUSTER: SoundGroup = from(SoundType.AMETHYST_CLUSTER)
-        val SMALL_AMETHYST_BUD: SoundGroup = from(SoundType.SMALL_AMETHYST_BUD)
-        val MEDIUM_AMETHYST_BUD: SoundGroup = from(SoundType.MEDIUM_AMETHYST_BUD)
-        val LARGE_AMETHYST_BUD: SoundGroup = from(SoundType.LARGE_AMETHYST_BUD)
-        val TUFF: SoundGroup = from(SoundType.TUFF)
-        val CALCITE: SoundGroup = from(SoundType.CALCITE)
-        val DRIPSTONE_BLOCK: SoundGroup = from(SoundType.DRIPSTONE_BLOCK)
-        val POINTED_DRIPSTONE: SoundGroup = from(SoundType.POINTED_DRIPSTONE)
-        val COPPER: SoundGroup = from(SoundType.COPPER)
-        val CAVE_VINES: SoundGroup = from(SoundType.CAVE_VINES)
-        val SPORE_BLOSSOM: SoundGroup = from(SoundType.SPORE_BLOSSOM)
-        val CACTUS_FLOWER: SoundGroup = from(SoundType.CACTUS_FLOWER)
-        val AZALEA: SoundGroup = from(SoundType.AZALEA)
-        val FLOWERING_AZALEA: SoundGroup = from(SoundType.FLOWERING_AZALEA)
-        val MOSS_CARPET: SoundGroup = from(SoundType.MOSS_CARPET)
-        val MOSS: SoundGroup = from(SoundType.MOSS)
-        val BIG_DRIPLEAF: SoundGroup = from(SoundType.BIG_DRIPLEAF)
-        val SMALL_DRIPLEAF: SoundGroup = from(SoundType.SMALL_DRIPLEAF)
-        val ROOTED_DIRT: SoundGroup = from(SoundType.ROOTED_DIRT)
-        val HANGING_ROOTS: SoundGroup = from(SoundType.HANGING_ROOTS)
-        val AZALEA_LEAVES: SoundGroup = from(SoundType.AZALEA_LEAVES)
-        val SCULK_SENSOR: SoundGroup = from(SoundType.SCULK_SENSOR)
-        val SCULK_CATALYST: SoundGroup = from(SoundType.SCULK_CATALYST)
-        val SCULK: SoundGroup = from(SoundType.SCULK)
-        val SCULK_VEIN: SoundGroup = from(SoundType.SCULK_VEIN)
-        val SCULK_SHRIEKER: SoundGroup = from(SoundType.SCULK_SHRIEKER)
-        val GLOW_LICHEN: SoundGroup = from(SoundType.GLOW_LICHEN)
-        val DEEPSLATE: SoundGroup = from(SoundType.DEEPSLATE)
-        val DEEPSLATE_BRICKS: SoundGroup = from(SoundType.DEEPSLATE_BRICKS)
-        val DEEPSLATE_TILES: SoundGroup = from(SoundType.DEEPSLATE_TILES)
-        val POLISHED_DEEPSLATE: SoundGroup = from(SoundType.POLISHED_DEEPSLATE)
-        val FROGLIGHT: SoundGroup = from(SoundType.FROGLIGHT)
-        val FROGSPAWN: SoundGroup = from(SoundType.FROGSPAWN)
-        val MANGROVE_ROOTS: SoundGroup = from(SoundType.MANGROVE_ROOTS)
-        val MUDDY_MANGROVE_ROOTS: SoundGroup = from(SoundType.MUDDY_MANGROVE_ROOTS)
-        val MUD: SoundGroup = from(SoundType.MUD)
-        val MUD_BRICKS: SoundGroup = from(SoundType.MUD_BRICKS)
-        val PACKED_MUD: SoundGroup = from(SoundType.PACKED_MUD)
-        val BAMBOO_WOOD: SoundGroup = from(SoundType.BAMBOO_WOOD)
-        val BAMBOO_WOOD_HANGING_SIGN: SoundGroup = from(SoundType.BAMBOO_WOOD_HANGING_SIGN)
-        val CHERRY_LEAVES: SoundGroup = from(SoundType.CHERRY_LEAVES)
-        val CHERRY_SAPLING: SoundGroup = from(SoundType.CHERRY_SAPLING)
-        val CHERRY_WOOD: SoundGroup = from(SoundType.CHERRY_WOOD)
-        val CHERRY_WOOD_HANGING_SIGN: SoundGroup = from(SoundType.CHERRY_WOOD_HANGING_SIGN)
-        val CHISELED_BOOKSHELF: SoundGroup = from(SoundType.CHISELED_BOOKSHELF)
-        val SHELF: SoundGroup = from(SoundType.SHELF)
-        val COBWEB: SoundGroup = from(SoundType.COBWEB)
-        val COPPER_BULB: SoundGroup = from(SoundType.COPPER_BULB)
-        val COPPER_GRATE: SoundGroup = from(SoundType.COPPER_GRATE)
-        val COPPER_GOLEM_STATUE: SoundGroup = from(SoundType.COPPER_GOLEM_STATUE)
-        val DECORATED_POT: SoundGroup = from(SoundType.DECORATED_POT)
-        val DECORATED_POT_CRACKED: SoundGroup = from(SoundType.DECORATED_POT_CRACKED)
-        val HANGING_SIGN: SoundGroup = from(SoundType.HANGING_SIGN)
-        val HEAVY_CORE: SoundGroup = from(SoundType.HEAVY_CORE)
-        val NETHER_WOOD: SoundGroup = from(SoundType.NETHER_WOOD)
-        val NETHER_WOOD_HANGING_SIGN: SoundGroup = from(SoundType.NETHER_WOOD_HANGING_SIGN)
-        val PINK_PETALS: SoundGroup = from(SoundType.PINK_PETALS)
-        val LEAF_LITTER: SoundGroup = from(SoundType.LEAF_LITTER)
-        val POLISHED_TUFF: SoundGroup = from(SoundType.POLISHED_TUFF)
-        val SPONGE: SoundGroup = from(SoundType.SPONGE)
-        val SUSPICIOUS_GRAVEL: SoundGroup = from(SoundType.SUSPICIOUS_GRAVEL)
-        val SUSPICIOUS_SAND: SoundGroup = from(SoundType.SUSPICIOUS_SAND)
-        val TRIAL_SPAWNER: SoundGroup = from(SoundType.TRIAL_SPAWNER)
-        val TUFF_BRICKS: SoundGroup = from(SoundType.TUFF_BRICKS)
-        val VAULT: SoundGroup = from(SoundType.VAULT)
-        val WET_SPONGE: SoundGroup = from(SoundType.WET_SPONGE)
-        val CREAKING_HEART: SoundGroup = from(SoundType.CREAKING_HEART)
-        val SPAWNER: SoundGroup = from(SoundType.SPAWNER)
-        val RESIN: SoundGroup = from(SoundType.RESIN)
-        val RESIN_BRICKS: SoundGroup = from(SoundType.RESIN_BRICKS)
-        val IRON: SoundGroup = from(SoundType.IRON)
-        val DRIED_GHAST: SoundGroup = from(SoundType.DRIED_GHAST)
-        val SULFUR: SoundGroup = from(SoundType.SULFUR)
-        val POTENT_SULFUR: SoundGroup = from(SoundType.POTENT_SULFUR)
-        val SULFUR_SPIKE: SoundGroup = from(SoundType.SULFUR_SPIKE)
-        val CINNABAR: SoundGroup = from(SoundType.CINNABAR)
-        val SHELF_MUSHROOM: SoundGroup = from(SoundType.SHELF_MUSHROOM)
-        val POPLAR_LEAVES: SoundGroup = from(SoundType.POPLAR_LEAVES)
-        val STRAW_BED: SoundGroup = from(SoundType.STRAW_BED)
-        val RED_SHRUB: SoundGroup = from(SoundType.RED_SHRUB)
+        val WOOD: SoundGroup = SoundGroup(BlockSoundSets.WOOD)
+        val GRAVEL: SoundGroup = SoundGroup(BlockSoundSets.GRAVEL)
+        val GRASS: SoundGroup = SoundGroup(BlockSoundSets.GRASS)
+        val LILY_PAD: SoundGroup = SoundGroup(BlockSoundSets.LILY_PAD)
+        val STONE: SoundGroup = SoundGroup(BlockSoundSets.STONE)
+        val METAL: SoundGroup = SoundGroup(BlockSoundSets.METAL)
+        val GLASS: SoundGroup = SoundGroup(BlockSoundSets.GLASS)
+        val WOOL: SoundGroup = SoundGroup(BlockSoundSets.WOOL)
+        val FIRE: SoundGroup = SoundGroup(BlockSoundSets.FIRE)
+        val SAND: SoundGroup = SoundGroup(BlockSoundSets.SAND)
+        val SNOW: SoundGroup = SoundGroup(BlockSoundSets.SNOW)
+        val POWDER_SNOW: SoundGroup = SoundGroup(BlockSoundSets.POWDER_SNOW)
+        val LADDER: SoundGroup = SoundGroup(BlockSoundSets.LADDER)
+        val ANVIL: SoundGroup = SoundGroup(BlockSoundSets.ANVIL)
+        val SLIME_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.SLIME_BLOCK)
+        val HONEY_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.HONEY_BLOCK)
+        val WET_GRASS: SoundGroup = SoundGroup(BlockSoundSets.WET_GRASS)
+        val CORAL_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.CORAL_BLOCK)
+        val BAMBOO: SoundGroup = SoundGroup(BlockSoundSets.BAMBOO)
+        val BAMBOO_SAPLING: SoundGroup = SoundGroup(BlockSoundSets.BAMBOO_SAPLING)
+        val SCAFFOLDING: SoundGroup = SoundGroup(BlockSoundSets.SCAFFOLDING)
+        val SWEET_BERRY_BUSH: SoundGroup = SoundGroup(BlockSoundSets.SWEET_BERRY_BUSH)
+        val CROP: SoundGroup = SoundGroup(BlockSoundSets.CROP)
+        val HARD_CROP: SoundGroup = SoundGroup(BlockSoundSets.HARD_CROP)
+        val VINE: SoundGroup = SoundGroup(BlockSoundSets.VINE)
+        val NETHER_WART: SoundGroup = SoundGroup(BlockSoundSets.NETHER_WART)
+        val LANTERN: SoundGroup = SoundGroup(BlockSoundSets.LANTERN)
+        val STEM: SoundGroup = SoundGroup(BlockSoundSets.STEM)
+        val NYLIUM: SoundGroup = SoundGroup(BlockSoundSets.NYLIUM)
+        val FUNGUS: SoundGroup = SoundGroup(BlockSoundSets.FUNGUS)
+        val ROOTS: SoundGroup = SoundGroup(BlockSoundSets.ROOTS)
+        val SHROOMLIGHT: SoundGroup = SoundGroup(BlockSoundSets.SHROOMLIGHT)
+        val WEEPING_VINES: SoundGroup = SoundGroup(BlockSoundSets.WEEPING_VINES)
+        val SOUL_SAND: SoundGroup = SoundGroup(BlockSoundSets.SOUL_SAND)
+        val SOUL_SOIL: SoundGroup = SoundGroup(BlockSoundSets.SOUL_SOIL)
+        val BASALT: SoundGroup = SoundGroup(BlockSoundSets.BASALT)
+        val WART_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.WART_BLOCK)
+        val NETHERRACK: SoundGroup = SoundGroup(BlockSoundSets.NETHERRACK)
+        val NETHER_BRICKS: SoundGroup = SoundGroup(BlockSoundSets.NETHER_BRICKS)
+        val NETHER_SPROUTS: SoundGroup = SoundGroup(BlockSoundSets.NETHER_SPROUTS)
+        val NETHER_ORE: SoundGroup = SoundGroup(BlockSoundSets.NETHER_ORE)
+        val BONE_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.BONE_BLOCK)
+        val NETHERITE_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.NETHERITE_BLOCK)
+        val ANCIENT_DEBRIS: SoundGroup = SoundGroup(BlockSoundSets.ANCIENT_DEBRIS)
+        val LODESTONE: SoundGroup = SoundGroup(BlockSoundSets.LODESTONE)
+        val CHAIN: SoundGroup = SoundGroup(BlockSoundSets.CHAIN)
+        val NETHER_GOLD_ORE: SoundGroup = SoundGroup(BlockSoundSets.NETHER_GOLD_ORE)
+        val GILDED_BLACKSTONE: SoundGroup = SoundGroup(BlockSoundSets.GILDED_BLACKSTONE)
+        val CANDLE: SoundGroup = SoundGroup(BlockSoundSets.CANDLE)
+        val AMETHYST_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.AMETHYST_BLOCK)
+        val AMETHYST_CLUSTER: SoundGroup = SoundGroup(BlockSoundSets.AMETHYST_CLUSTER)
+        val SMALL_AMETHYST_BUD: SoundGroup = SoundGroup(BlockSoundSets.SMALL_AMETHYST_BUD)
+        val MEDIUM_AMETHYST_BUD: SoundGroup = SoundGroup(BlockSoundSets.MEDIUM_AMETHYST_BUD)
+        val LARGE_AMETHYST_BUD: SoundGroup = SoundGroup(BlockSoundSets.LARGE_AMETHYST_BUD)
+        val TUFF: SoundGroup = SoundGroup(BlockSoundSets.TUFF)
+        val TUFF_BRICKS: SoundGroup = SoundGroup(BlockSoundSets.TUFF_BRICKS)
+        val POLISHED_TUFF: SoundGroup = SoundGroup(BlockSoundSets.POLISHED_TUFF)
+        val CALCITE: SoundGroup = SoundGroup(BlockSoundSets.CALCITE)
+        val DRIPSTONE_BLOCK: SoundGroup = SoundGroup(BlockSoundSets.DRIPSTONE_BLOCK)
+        val POINTED_DRIPSTONE: SoundGroup = SoundGroup(BlockSoundSets.POINTED_DRIPSTONE)
+        val COPPER: SoundGroup = SoundGroup(BlockSoundSets.COPPER)
+        val COPPER_BULB: SoundGroup = SoundGroup(BlockSoundSets.COPPER_BULB)
+        val COPPER_GRATE: SoundGroup = SoundGroup(BlockSoundSets.COPPER_GRATE)
+        val COPPER_GOLEM_STATUE: SoundGroup = SoundGroup(BlockSoundSets.COPPER_GOLEM_STATUE)
+        val CAVE_VINES: SoundGroup = SoundGroup(BlockSoundSets.CAVE_VINES)
+        val SPORE_BLOSSOM: SoundGroup = SoundGroup(BlockSoundSets.SPORE_BLOSSOM)
+        val CACTUS_FLOWER: SoundGroup = SoundGroup(BlockSoundSets.CACTUS_FLOWER)
+        val AZALEA: SoundGroup = SoundGroup(BlockSoundSets.AZALEA)
+        val FLOWERING_AZALEA: SoundGroup = SoundGroup(BlockSoundSets.FLOWERING_AZALEA)
+        val MOSS_CARPET: SoundGroup = SoundGroup(BlockSoundSets.MOSS_CARPET)
+        val PINK_PETALS: SoundGroup = SoundGroup(BlockSoundSets.PINK_PETALS)
+        val LEAF_LITTER: SoundGroup = SoundGroup(BlockSoundSets.LEAF_LITTER)
+        val MOSS: SoundGroup = SoundGroup(BlockSoundSets.MOSS)
+        val BIG_DRIPLEAF: SoundGroup = SoundGroup(BlockSoundSets.BIG_DRIPLEAF)
+        val SMALL_DRIPLEAF: SoundGroup = SoundGroup(BlockSoundSets.SMALL_DRIPLEAF)
+        val ROOTED_DIRT: SoundGroup = SoundGroup(BlockSoundSets.ROOTED_DIRT)
+        val HANGING_ROOTS: SoundGroup = SoundGroup(BlockSoundSets.HANGING_ROOTS)
+        val AZALEA_LEAVES: SoundGroup = SoundGroup(BlockSoundSets.AZALEA_LEAVES)
+        val SCULK_SENSOR: SoundGroup = SoundGroup(BlockSoundSets.SCULK_SENSOR)
+        val SCULK_CATALYST: SoundGroup = SoundGroup(BlockSoundSets.SCULK_CATALYST)
+        val SCULK: SoundGroup = SoundGroup(BlockSoundSets.SCULK)
+        val SCULK_VEIN: SoundGroup = SoundGroup(BlockSoundSets.SCULK_VEIN)
+        val SCULK_SHRIEKER: SoundGroup = SoundGroup(BlockSoundSets.SCULK_SHRIEKER)
+        val GLOW_LICHEN: SoundGroup = SoundGroup(BlockSoundSets.GLOW_LICHEN)
+        val DEEPSLATE: SoundGroup = SoundGroup(BlockSoundSets.DEEPSLATE)
+        val DEEPSLATE_BRICKS: SoundGroup = SoundGroup(BlockSoundSets.DEEPSLATE_BRICKS)
+        val DEEPSLATE_TILES: SoundGroup = SoundGroup(BlockSoundSets.DEEPSLATE_TILES)
+        val POLISHED_DEEPSLATE: SoundGroup = SoundGroup(BlockSoundSets.POLISHED_DEEPSLATE)
+        val FROGLIGHT: SoundGroup = SoundGroup(BlockSoundSets.FROGLIGHT)
+        val FROGSPAWN: SoundGroup = SoundGroup(BlockSoundSets.FROGSPAWN)
+        val MANGROVE_ROOTS: SoundGroup = SoundGroup(BlockSoundSets.MANGROVE_ROOTS)
+        val MUDDY_MANGROVE_ROOTS: SoundGroup = SoundGroup(BlockSoundSets.MUDDY_MANGROVE_ROOTS)
+        val MUD: SoundGroup = SoundGroup(BlockSoundSets.MUD)
+        val MUD_BRICKS: SoundGroup = SoundGroup(BlockSoundSets.MUD_BRICKS)
+        val PACKED_MUD: SoundGroup = SoundGroup(BlockSoundSets.PACKED_MUD)
+        val HANGING_SIGN: SoundGroup = SoundGroup(BlockSoundSets.HANGING_SIGN)
+        val NETHER_WOOD_HANGING_SIGN: SoundGroup = SoundGroup(BlockSoundSets.NETHER_WOOD_HANGING_SIGN)
+        val BAMBOO_WOOD_HANGING_SIGN: SoundGroup = SoundGroup(BlockSoundSets.BAMBOO_WOOD_HANGING_SIGN)
+        val BAMBOO_WOOD: SoundGroup = SoundGroup(BlockSoundSets.BAMBOO_WOOD)
+        val NETHER_WOOD: SoundGroup = SoundGroup(BlockSoundSets.NETHER_WOOD)
+        val CHERRY_WOOD: SoundGroup = SoundGroup(BlockSoundSets.CHERRY_WOOD)
+        val CHERRY_SAPLING: SoundGroup = SoundGroup(BlockSoundSets.CHERRY_SAPLING)
+        val CHERRY_LEAVES: SoundGroup = SoundGroup(BlockSoundSets.CHERRY_LEAVES)
+        val CHERRY_WOOD_HANGING_SIGN: SoundGroup = SoundGroup(BlockSoundSets.CHERRY_WOOD_HANGING_SIGN)
+        val CHISELED_BOOKSHELF: SoundGroup = SoundGroup(BlockSoundSets.CHISELED_BOOKSHELF)
+        val SHELF: SoundGroup = SoundGroup(BlockSoundSets.SHELF)
+        val SUSPICIOUS_SAND: SoundGroup = SoundGroup(BlockSoundSets.SUSPICIOUS_SAND)
+        val SUSPICIOUS_GRAVEL: SoundGroup = SoundGroup(BlockSoundSets.SUSPICIOUS_GRAVEL)
+        val DECORATED_POT: SoundGroup = SoundGroup(BlockSoundSets.DECORATED_POT)
+        val DECORATED_POT_CRACKED: SoundGroup = SoundGroup(BlockSoundSets.DECORATED_POT_CRACKED)
+        val TRIAL_SPAWNER: SoundGroup = SoundGroup(BlockSoundSets.TRIAL_SPAWNER)
+        val SPONGE: SoundGroup = SoundGroup(BlockSoundSets.SPONGE)
+        val WET_SPONGE: SoundGroup = SoundGroup(BlockSoundSets.WET_SPONGE)
+        val VAULT: SoundGroup = SoundGroup(BlockSoundSets.VAULT)
+        val CREAKING_HEART: SoundGroup = SoundGroup(BlockSoundSets.CREAKING_HEART)
+        val HEAVY_CORE: SoundGroup = SoundGroup(BlockSoundSets.HEAVY_CORE)
+        val COBWEB: SoundGroup = SoundGroup(BlockSoundSets.COBWEB)
+        val SPAWNER: SoundGroup = SoundGroup(BlockSoundSets.SPAWNER)
+        val RESIN: SoundGroup = SoundGroup(BlockSoundSets.RESIN)
+        val RESIN_BRICKS: SoundGroup = SoundGroup(BlockSoundSets.RESIN_BRICKS)
+        val IRON: SoundGroup = SoundGroup(BlockSoundSets.IRON)
+        val DRIED_GHAST: SoundGroup = SoundGroup(BlockSoundSets.DRIED_GHAST)
+        val SULFUR: SoundGroup = SoundGroup(BlockSoundSets.SULFUR)
+        val POTENT_SULFUR: SoundGroup = SoundGroup(BlockSoundSets.POTENT_SULFUR)
+        val SULFUR_SPIKE: SoundGroup = SoundGroup(BlockSoundSets.SULFUR_SPIKE)
+        val CINNABAR: SoundGroup = SoundGroup(BlockSoundSets.CINNABAR)
+        val SHELF_MUSHROOM: SoundGroup = SoundGroup(BlockSoundSets.SHELF_MUSHROOM)
+        val POPLAR_LEAVES: SoundGroup = SoundGroup(BlockSoundSets.POPLAR_LEAVES)
+        val STRAW_BED: SoundGroup = SoundGroup(BlockSoundSets.STRAW_BED)
+        val RED_SHRUB: SoundGroup = SoundGroup(BlockSoundSets.RED_SHRUB)
+        val ICE: SoundGroup = SoundGroup(BlockSoundSets.ICE)
+        val BLUE_ICE: SoundGroup = SoundGroup(BlockSoundSets.BLUE_ICE)
+        val BRITTLE_ICE: SoundGroup = SoundGroup(BlockSoundSets.BRITTLE_ICE)
+        val FROSTED_ICE: SoundGroup = SoundGroup(BlockSoundSets.FROSTED_ICE)
+        val PACKED_ICE: SoundGroup = SoundGroup(BlockSoundSets.PACKED_ICE)
+        val ICE_CRYSTAL: SoundGroup = SoundGroup(BlockSoundSets.ICE_CRYSTAL)
+        val ICICLE: SoundGroup = SoundGroup(BlockSoundSets.ICICLE)
+        val CHISELED_SOULSHALE: SoundGroup = SoundGroup(BlockSoundSets.CHISELED_SOULSHALE)
         //</editor-fold>
         
         /**
          * Creates a [SoundGroup] equivalent to [soundGroup].
          */
         fun from(soundGroup: BukkitSoundGroup): SoundGroup {
-            if (soundGroup is CraftSoundGroup)
-                return SoundGroup(soundGroup.handle)
+            if (soundGroup is CraftSoundGroup) {
+                val key = REGISTRY_ACCESS.lookupOrThrow(Registries.BLOCK_SOUND_SET).getResourceKey(soundGroup.set).getOrNull()
+                return if (key != null) SoundGroup(key) else SoundGroup(soundGroup.set)
+            }
             
-            return SoundGroup(
+            return SoundGroup(BlockSoundSet(
                 soundGroup.volume,
                 soundGroup.pitch,
-                CraftSound.bukkitToMinecraft(soundGroup.breakSound).location.toString(),
-                CraftSound.bukkitToMinecraft(soundGroup.stepSound).location.toString(),
-                CraftSound.bukkitToMinecraft(soundGroup.placeSound).location.toString(),
-                CraftSound.bukkitToMinecraft(soundGroup.hitSound).location.toString(),
-                CraftSound.bukkitToMinecraft(soundGroup.fallSound).location.toString()
-            )
+                Optional.ofNullable(soundGroup.breakSound).map(CraftSound::bukkitToMinecraftHolder),
+                Optional.ofNullable(soundGroup.stepSound).map(CraftSound::bukkitToMinecraftHolder),
+                Optional.ofNullable(soundGroup.placeSound).map(CraftSound::bukkitToMinecraftHolder),
+                Optional.ofNullable(soundGroup.hitSound).map(CraftSound::bukkitToMinecraftHolder),
+                Optional.ofNullable(soundGroup.fallSound).map(CraftSound::bukkitToMinecraftHolder)
+            ))
         }
         
-        internal fun from(soundType: SoundType): SoundGroup =
-            SoundGroup(soundType)
+        private fun soundEventHolder(sound: String?): Optional<Holder<SoundEvent>> =
+            Optional.ofNullable(sound).map { Holder.direct(SoundEvent.createVariableRangeEvent(Identifier.parse(it))) }
+        
+        private fun Optional<Holder<SoundEvent>>.toSoundName(): String? =
+            map { it.value().location.toString() }.orElse(null)
         
     }
     

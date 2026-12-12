@@ -87,11 +87,8 @@ accessible class io/papermc/paper/world/migration/WorldMigrationSupport
 accessible field io/papermc/paper/world/migration/WorldMigrationSupport DIMENSION_DIRECTORIES Ljava/util/List;
 accessible method net/minecraft/tags/TagNetworkSerialization$NetworkPayload <init> (Ljava/util/Map;)V
 accessible field net/minecraft/commands/arguments/ResourceArgument registryKey Lnet/minecraft/resources/ResourceKey;
-accessible field net/minecraft/commands/arguments/ResourceKeyArgument registryKey Lnet/minecraft/resources/ResourceKey;
 accessible field net/minecraft/commands/arguments/ResourceOrTagArgument registryKey Lnet/minecraft/resources/ResourceKey;
-accessible field net/minecraft/commands/arguments/ResourceOrTagKeyArgument registryKey Lnet/minecraft/resources/ResourceKey;
 accessible field net/minecraft/commands/arguments/ResourceSelectorArgument registryKey Lnet/minecraft/resources/ResourceKey;
-accessible field net/minecraft/commands/Commands COMMAND_NODE_INSPECTOR Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$NodeInspector;
 extendable method net/minecraft/world/item/Item getCraftingRemainder ()Lnet/minecraft/world/item/ItemStackTemplate;
 accessible field org/bukkit/craftbukkit/block/CraftBlockState block Lnet/minecraft/world/level/block/state/BlockState;
 accessible field net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase lightEmission I

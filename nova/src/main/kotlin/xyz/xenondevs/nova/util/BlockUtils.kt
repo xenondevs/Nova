@@ -1,7 +1,6 @@
 package xyz.xenondevs.nova.util
 
 import io.papermc.paper.math.BlockPosition
-import net.minecraft.core.Holder
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.protocol.Packet
@@ -64,6 +63,7 @@ import xyz.xenondevs.nova.util.item.playPlaceSoundEffect
 import xyz.xenondevs.nova.util.item.takeUnlessEmpty
 import xyz.xenondevs.nova.util.particle.block
 import xyz.xenondevs.nova.util.particle.particle
+import xyz.xenondevs.nova.world.block.NovaBlock
 import xyz.xenondevs.nova.world.block.NovaBlockState
 import xyz.xenondevs.nova.world.block.logic.sound.SoundEngine
 import xyz.xenondevs.nova.world.block.novaBlock
@@ -72,6 +72,7 @@ import xyz.xenondevs.nova.world.block.state.model.BackingStateBlockModelProvider
 import xyz.xenondevs.nova.world.block.state.model.DisplayEntityBlockModelProvider
 import xyz.xenondevs.nova.world.block.state.model.ModelLessBlockModelProvider
 import xyz.xenondevs.nova.world.item.itemType
+import kotlin.jvm.optionals.getOrNull
 import kotlin.math.floor
 import kotlin.random.Random
 import net.minecraft.core.BlockPos as MojangBlockPos
@@ -115,7 +116,11 @@ val Block.center: Location
  * The sound group of this block. Supports custom sound groups.
  */
 val Block.novaSoundGroup: SoundGroup
-    get() = SoundGroup.from(nmsBlockState.soundType)
+    get() {
+        val state = nmsBlockState
+        return (state.block as? NovaBlock)?.getSoundGroup(state)
+            ?: state.sounds.map(::SoundGroup).orElse(SoundGroup.EMPTY)
+    }
 
 /**
  * The water color of the biome at this block's position.
@@ -429,8 +434,10 @@ object BlockUtils {
         }
         
         fun broadcastBreakSound(soundGroup: SoundGroup) {
+            val breakSound = soundGroup.nmsSoundSet.breakSound.getOrNull()
+                ?: return
             val soundPacket = ClientboundSoundPacket(
-                Holder.direct(soundGroup.nmsSoundType.breakSound),
+                breakSound,
                 SoundSource.BLOCKS,
                 nmsPos.x + 0.5,
                 nmsPos.y + 0.5,
@@ -454,7 +461,7 @@ object BlockUtils {
             broadcast(breakParticles, if (includeExcludedPlayer) null else excludedPlayer)
         }
         
-        val soundGroup = SoundGroup.from(state.nmsBlockState.soundType)
+        val soundGroup = state.novaBlock.getSoundGroup(state.nmsBlockState) ?: SoundGroup.EMPTY
         val modelProvider = state.novaBlock.modelProviders.get()[state.nmsBlockState]
             ?: return
         val clientsideBlockState = modelProvider.clientsideBlockState
@@ -464,7 +471,8 @@ object BlockUtils {
             val levelEventPacket = ClientboundLevelEventPacket(2001, nmsPos, state.nmsBlockState.id, false)
             broadcast(levelEventPacket, excludedPlayer)
             
-            if (SoundEngine.overridesSound(clientsideBlockState.soundType.breakSound))
+            val clientsideBreakSound = SoundEngine.getSoundSet(clientsideBlockState).breakSound.getOrNull()
+            if (clientsideBreakSound != null && SoundEngine.overridesSound(clientsideBreakSound.value()))
                 broadcastBreakSound(soundGroup)
             
             // if no break particles were displayed with the level event packet, send custom ones

@@ -3,7 +3,6 @@ package xyz.xenondevs.nova.registry
 import net.minecraft.core.Holder
 import net.minecraft.core.HolderGetter
 import net.minecraft.core.Registry
-import net.minecraft.resources.RegistryOps
 import net.minecraft.resources.ResourceKey
 import xyz.xenondevs.nova.util.lookupGetterOrThrow
 
@@ -22,12 +21,12 @@ fun <T : Any> ResourceKey<T>.holder(): Holder<T> =
     registryKey().holderGetter().getOrThrow(this)
 
 /**
- * Provides access to [RegistryOps.RegistryInfoLookup].
+ * Provides access to [HolderGetter.Provider].
  */
 sealed interface RegistryLookupContext {
-    val lookup: RegistryOps.RegistryInfoLookup
+    val lookup: HolderGetter.Provider
 }
 
 internal class RegistryLookupContextImpl(
-    override val lookup: RegistryOps.RegistryInfoLookup
+    override val lookup: HolderGetter.Provider
 ) : RegistryLookupContext

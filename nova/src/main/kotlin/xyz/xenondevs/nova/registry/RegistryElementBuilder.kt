@@ -1,6 +1,6 @@
 package xyz.xenondevs.nova.registry
 
-import net.minecraft.resources.RegistryOps
+import net.minecraft.core.HolderGetter
 import org.bukkit.Keyed
 import xyz.xenondevs.commons.provider.Provider
 import xyz.xenondevs.commons.provider.mutableProvider
@@ -90,7 +90,7 @@ sealed interface RegistryElementBuilder<out E : RegistryEntry<*>> : RegistryEntr
          * Builds the registry element.
          * Can use [lookup] to get holders for other registry elements.
          */
-        fun build(lookup: RegistryOps.RegistryInfoLookup): NMS
+        fun build(lookup: HolderGetter.Provider): NMS
         
     }
     

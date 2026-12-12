@@ -5,7 +5,6 @@ import io.netty.buffer.Unpooled
 import net.minecraft.commands.arguments.EntityAnchorArgument
 import net.minecraft.core.Holder
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.network.RegistryFriendlyByteBuf as MojangRegistryFriendlyByteBuf
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentSerialization
 import net.minecraft.network.chat.numbers.NumberFormat
@@ -33,7 +32,6 @@ import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket
 import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket
 import net.minecraft.network.protocol.game.ServerboundPlayerAbilitiesPacket
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
-import net.minecraft.network.protocol.login.ServerboundKeyPacket
 import net.minecraft.resources.Identifier
 import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundSource
@@ -42,7 +40,8 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.scores.DisplaySlot
 import net.minecraft.world.scores.criteria.ObjectiveCriteria
 import xyz.xenondevs.nova.network.RegistryFriendlyByteBuf
-import java.util.Optional
+import java.util.*
+import net.minecraft.network.RegistryFriendlyByteBuf as MojangRegistryFriendlyByteBuf
 
 fun ClientboundSetPassengersPacket(
     vehicle: Int,
@@ -83,14 +82,6 @@ fun ClientboundSetEquipmentPacket(entityId: Int, equipment: Map<EquipmentSlot, I
     return ClientboundSetEquipmentPacket(entityId, equipmentList)
 }
 
-fun ServerboundKeyPacket(
-    keyBytes: ByteArray,
-    encryptedChallenge: ByteArray
-): ServerboundKeyPacket = decodePacket(ServerboundKeyPacket.STREAM_CODEC) {
-    writeByteArray(keyBytes)
-    writeByteArray(encryptedChallenge)
-}
-
 fun ClientboundAnimatePacket(
     entityId: Int,
     action: Int
@@ -102,7 +93,7 @@ fun ClientboundAnimatePacket(
 fun ClientboundCommandsPacket(
     entries: List<ClientboundCommandsPacket.Entry>,
     rootIndex: Int
-): ClientboundCommandsPacket = decodePacket(ClientboundCommandsPacket.STREAM_CODEC) {
+): ClientboundCommandsPacket = decodeRegistryPacket(ClientboundCommandsPacket.STREAM_CODEC) {
     writeVarInt(entries.size)
     entries.forEach { it.write(this) }
     writeVarInt(rootIndex)
@@ -268,7 +259,7 @@ fun ClientboundSetObjectivePacket(
     }
 
 private inline fun <P : Any> decodePacket(
-    codec: StreamCodec<FriendlyByteBuf, P>,
+    codec: StreamCodec<in FriendlyByteBuf, P>,
     write: FriendlyByteBuf.() -> Unit
 ): P {
     val buffer = FriendlyByteBuf(Unpooled.buffer())
@@ -281,7 +272,7 @@ private inline fun <P : Any> decodePacket(
 }
 
 private inline fun <P : Any> decodeRegistryPacket(
-    codec: StreamCodec<MojangRegistryFriendlyByteBuf, P>,
+    codec: StreamCodec<in MojangRegistryFriendlyByteBuf, P>,
     write: MojangRegistryFriendlyByteBuf.() -> Unit
 ): P {
     val buffer = RegistryFriendlyByteBuf()

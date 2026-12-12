@@ -1,8 +1,8 @@
 package xyz.xenondevs.nova.registry
 
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.WritableRegistry
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.resources.RegistryOps
 import net.minecraft.world.level.block.entity.BlockEntityType
 import org.bukkit.block.BlockType
 import xyz.xenondevs.commons.provider.flatten
@@ -36,7 +36,7 @@ internal class NovaTileEntityBlockBuilderImpl(
         this.tickrate = tickrate
     }
     
-    override fun build(lookup: RegistryOps.RegistryInfoLookup): NovaTileEntityBlock {
+    override fun build(lookup: HolderGetter.Provider): NovaTileEntityBlock {
         KnownRegistryEntries.knownBlockStates[entry.key] = BlockConfiguration(
             isTileEntity = true,
             properties = effectiveStateProperties.map { BlockConfiguration.Property(it.key, it.name, it.stringValues) }

@@ -24,11 +24,9 @@ import xyz.xenondevs.nova.network.event.clientbound.ClientboundContainerSetSlotP
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundEntityEventPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundFinishConfigurationPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundGameEventPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundHelloPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundInitializeBorderPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundKeepAlivePacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundLevelEventPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundLoginCompressionPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundLowDiskSpaceWarningPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundMerchantOffersPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundMountScreenOpenPacketEvent
@@ -69,7 +67,6 @@ import xyz.xenondevs.nova.network.event.clientbound.ClientboundSoundPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundStartConfigurationPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundStopSoundPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundTagQueryPacketEvent
-import xyz.xenondevs.nova.network.event.clientbound.ClientboundTakeItemEntityPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundUpdateAttributesPacketEvent
 import xyz.xenondevs.nova.network.event.clientbound.ClientboundUpdateMobEffectPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundBlockEntityTagQueryPacketEvent
@@ -80,7 +77,6 @@ import xyz.xenondevs.nova.network.event.serverbound.ServerboundEntityTagQueryPac
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundFinishConfigurationPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundJigsawGeneratePacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundKeepAlivePacketEvent
-import xyz.xenondevs.nova.network.event.serverbound.ServerboundKeyPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundLockDifficultyPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundLoginAcknowledgedPacketEvent
 import xyz.xenondevs.nova.network.event.serverbound.ServerboundMovePlayerPosPacketEvent
@@ -157,11 +153,9 @@ internal object PacketEventManager {
         registerPlayerEventType(::ClientboundEntityEventPacketEvent)
         registerEventType(::ClientboundFinishConfigurationPacketEvent)
         registerPlayerEventType(::ClientboundGameEventPacketEvent)
-        registerEventType(::ClientboundHelloPacketEvent)
         registerPlayerEventType(::ClientboundInitializeBorderPacketEvent)
         registerEventType(::ClientboundKeepAlivePacketEvent)
         registerPlayerEventType(::ClientboundLevelEventPacketEvent)
-        registerEventType(::ClientboundLoginCompressionPacketEvent)
         registerPlayerEventType(::ClientboundLowDiskSpaceWarningPacketEvent)
         registerPlayerEventType(::ClientboundMerchantOffersPacketEvent)
         registerPlayerEventType(::ClientboundMountScreenOpenPacketEvent)
@@ -202,7 +196,6 @@ internal object PacketEventManager {
         registerPlayerEventType(::ClientboundStartConfigurationPacketEvent)
         registerPlayerEventType(::ClientboundStopSoundPacketEvent)
         registerPlayerEventType(::ClientboundTagQueryPacketEvent)
-        registerPlayerEventType(::ClientboundTakeItemEntityPacketEvent)
         registerPlayerEventType(::ClientboundUpdateAttributesPacketEvent)
         registerPlayerEventType(::ClientboundUpdateMobEffectPacketEvent)
         registerPlayerEventType(::ServerboundBlockEntityTagQueryPacketEvent)
@@ -213,7 +206,6 @@ internal object PacketEventManager {
         registerEventType(::ServerboundFinishConfigurationPacketEvent)
         registerPlayerEventType(::ServerboundJigsawGeneratePacketEvent)
         registerEventType(::ServerboundKeepAlivePacketEvent)
-        registerEventType(::ServerboundKeyPacketEvent)
         registerPlayerEventType(::ServerboundLockDifficultyPacketEvent)
         registerEventType(::ServerboundLoginAcknowledgedPacketEvent)
         registerPlayerEventType(::ServerboundMovePlayerPosPacketEvent)

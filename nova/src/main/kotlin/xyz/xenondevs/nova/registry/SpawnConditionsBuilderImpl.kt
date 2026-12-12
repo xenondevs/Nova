@@ -3,8 +3,8 @@ package xyz.xenondevs.nova.registry
 import io.papermc.paper.registry.TypedKey
 import io.papermc.paper.registry.tag.TagKey
 import net.minecraft.advancements.predicates.MinMaxBounds
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.registries.Registries
-import net.minecraft.resources.RegistryOps
 import net.minecraft.world.entity.variant.BiomeCheck
 import net.minecraft.world.entity.variant.MoonBrightnessCheck
 import net.minecraft.world.entity.variant.PriorityProvider
@@ -18,7 +18,7 @@ import xyz.xenondevs.nova.util.toHolderSet
 import xyz.xenondevs.nova.util.toNmsTagKey
 
 internal class SpawnConditionsBuilderImpl(
-    val lookup: RegistryOps.RegistryInfoLookup
+    val lookup: HolderGetter.Provider
 ) : SpawnConditionsBuilder {
     
     private val biomeRegistry = lookup.lookupGetterOrThrow(Registries.BIOME)

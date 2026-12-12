@@ -1,10 +1,10 @@
 package xyz.xenondevs.nova.registry
 
 import net.kyori.adventure.key.Key
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.Registry
 import net.minecraft.core.RegistryAccess
 import net.minecraft.resources.Identifier
-import net.minecraft.resources.RegistryOps
 import net.minecraft.resources.ResourceKey
 import xyz.xenondevs.commons.collections.concurrentHashSet
 import xyz.xenondevs.nova.LOGGER
@@ -15,8 +15,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 private val LOG_REGISTRY_FREEZE by MAIN_CONFIG.entry<Boolean>("debug", "logging", "registry_freeze")
 
-private typealias PreFreezeListener<T> = (registry: RegistryWriter<T>, lookup: RegistryOps.RegistryInfoLookup) -> Unit
-private typealias PostFreezeListener<T> = (registry: Registry<T>, lookup: RegistryOps.RegistryInfoLookup) -> Unit
+private typealias PreFreezeListener<T> = (registry: RegistryWriter<T>, lookup: HolderGetter.Provider) -> Unit
+private typealias PostFreezeListener<T> = (registry: Registry<T>, lookup: HolderGetter.Provider) -> Unit
 
 internal object RegistryEventManager {
     
@@ -25,7 +25,7 @@ internal object RegistryEventManager {
     private val frozen = concurrentHashSet<ResourceKey<out Registry<*>>>()
     
     @JvmStatic
-    fun handlePreFreeze(registry: RegistryWriter<*>, lookup: RegistryOps.RegistryInfoLookup) {
+    fun handlePreFreeze(registry: RegistryWriter<*>, lookup: HolderGetter.Provider) {
         val key = registry.key
         frozen += key
         try {
@@ -40,7 +40,7 @@ internal object RegistryEventManager {
     }
     
     @JvmStatic
-    fun handlePostFreeze(registry: Registry<*>, lookup: RegistryOps.RegistryInfoLookup) {
+    fun handlePostFreeze(registry: Registry<*>, lookup: HolderGetter.Provider) {
         val key = registry.key()
         try {
             postFreezeListeners.remove(key)?.forEach { it(registry, lookup) }
@@ -52,7 +52,7 @@ internal object RegistryEventManager {
     
     @JvmStatic
     fun handlePostFreeze(registryAccess: RegistryAccess) {
-        val lookup = RegistryOps.HolderLookupAdapter(registryAccess)
+        val lookup = registryAccess
         for (registryEntry in registryAccess.registries()) {
             val key = registryEntry.key
             val registry = registryEntry.value
@@ -90,7 +90,7 @@ internal fun <T : Any> ResourceKey<out Registry<T>>.postFreeze(listener: PostFre
 
 // kotlin seems to not be able to resolve the above function if there's no T, even if registry is unused
 @Suppress("UNCHECKED_CAST")
-internal fun ResourceKey<out Registry<*>>.preFreeze(listener: (lookup: RegistryOps.RegistryInfoLookup) -> Unit) {
+internal fun ResourceKey<out Registry<*>>.preFreeze(listener: (lookup: HolderGetter.Provider) -> Unit) {
     (this as ResourceKey<Registry<Any>>).preFreeze { _, lookup -> listener(lookup) }
 }
 

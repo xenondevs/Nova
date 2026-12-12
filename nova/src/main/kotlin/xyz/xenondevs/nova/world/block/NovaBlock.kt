@@ -9,6 +9,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.Style
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.resources.ResourceKey
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.RandomSource
 import net.minecraft.world.InteractionHand
@@ -21,7 +22,7 @@ import net.minecraft.world.level.ScheduledTickAccess
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.FireBlock
-import net.minecraft.world.level.block.SoundType
+import net.minecraft.world.level.block.sounds.BlockSoundSet
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.material.FluidState
@@ -277,11 +278,11 @@ internal open class NovaBlock(
             }
         }
     
-    private val soundTypes: Map<NmsBlockState, SoundType>
+    private val soundGroups: Map<NmsBlockState, SoundGroup>
         by selectSoundGroup.map { selector ->
             stateDefinition.possibleStates.associateWithTo(IdentityHashMap()) { state ->
                 val proto = ProtoBlockState(entry, state.toPropertyStringMap())
-                BlockSelectorScope(proto).selector().nmsSoundType
+                BlockSelectorScope(proto).selector()
             }
         }
     
@@ -357,13 +358,21 @@ internal open class NovaBlock(
     
     override fun getFluidState(state: NmsBlockState): FluidState {
         return if (state.getOptionalValue(BlockStateProperties.WATERLOGGED).orElse(false) == true)
-            Fluids.WATER.getSource(false)
+            Fluids.WATER.source
         else super.getFluidState(state)
     }
     
-    override fun getSoundType(state: NmsBlockState): SoundType {
-        return soundTypes[state] ?: super.getSoundType(state)
+    override fun getSounds(state: NmsBlockState): Optional<ResourceKey<BlockSoundSet>> {
+        val soundGroup = soundGroups[state]
+            ?: return super.getSounds(state)
+        return Optional.ofNullable(soundGroup.key)
     }
+    
+    /**
+     * Gets the [SoundGroup] of [state].
+     */
+    internal fun getSoundGroup(state: NmsBlockState): SoundGroup? =
+        soundGroups[state]
     
     //<editor-fold desc="event methods">
     /**

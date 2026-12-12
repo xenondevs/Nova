@@ -320,7 +320,7 @@ private val HIDDEN_EMPTY_TEMPLATE = ItemStackTemplate(
     DataComponentPatch.builder()
         .set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace("air"))
         .set(DataComponents.ITEM_NAME, MojangComponent.empty())
-        .set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay(true, Collections.emptySortedSet()))
+        .set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay(true, true, Collections.emptySortedSet()))
         .set(DataComponents.BUNDLE_CONTENTS, SCROLLABLE_BUNDLE_CONTENTS)
         .set(
             DataComponents.CUSTOM_DATA,

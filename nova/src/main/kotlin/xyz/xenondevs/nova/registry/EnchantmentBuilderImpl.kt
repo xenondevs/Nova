@@ -2,9 +2,9 @@ package xyz.xenondevs.nova.registry
 
 import io.papermc.paper.registry.RegistryKey
 import net.kyori.adventure.text.Component
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.component.DataComponentMap
 import net.minecraft.core.registries.Registries
-import net.minecraft.resources.RegistryOps
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemType
 import xyz.xenondevs.commons.provider.combinedProvider
@@ -15,7 +15,7 @@ import xyz.xenondevs.nova.util.component.adventure.toNMSComponent
 import xyz.xenondevs.nova.util.lookupGetterOrThrow
 import xyz.xenondevs.nova.util.toHolderSet
 import xyz.xenondevs.nova.world.item.enchantment.CustomEnchantmentLogic
-import java.util.Optional
+import java.util.*
 import net.minecraft.world.item.enchantment.Enchantment as MojangEnchantment
 
 internal class EnchantmentBuilderImpl(
@@ -143,7 +143,7 @@ internal class EnchantmentBuilderImpl(
         incompatibleWith = enchantments
     }
     
-    override fun build(lookup: RegistryOps.RegistryInfoLookup): MojangEnchantment {
+    override fun build(lookup: HolderGetter.Provider): MojangEnchantment {
         val itemRegistry = lookup.lookupGetterOrThrow(Registries.ITEM)
         val enchRegistry = lookup.lookupGetterOrThrow(Registries.ENCHANTMENT)
         

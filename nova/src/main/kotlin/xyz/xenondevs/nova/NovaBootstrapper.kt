@@ -28,7 +28,7 @@ import kotlin.io.path.Path
 import kotlin.io.path.exists
 import kotlin.io.path.invariantSeparatorsPathString
 
-private val REQUIRED_SERVER_VERSION: ClosedVersionRange = Version("26.3")..Version("26.3")
+private val REQUIRED_SERVER_VERSION: ClosedVersionRange = Version("26.4")..Version("26.4")
 internal val IS_DEV_SERVER: Boolean = System.getProperty("NovaDev") != null
 internal val DATA_FOLDER = Path("plugins", "Nova")
 

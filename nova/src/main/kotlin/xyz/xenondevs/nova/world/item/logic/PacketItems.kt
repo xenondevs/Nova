@@ -11,7 +11,6 @@ import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.RequiredArgumentBuilder
 import com.mojang.serialization.Dynamic
-import io.papermc.paper.command.brigadier.PaperCommands
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.objects.Reference2IntMap
@@ -21,14 +20,15 @@ import it.unimi.dsi.fastutil.objects.ReferenceSet
 import net.minecraft.advancements.Advancement
 import net.minecraft.advancements.AdvancementHolder
 import net.minecraft.advancements.DisplayInfo
-import net.minecraft.commands.CommandSourceStack
-import net.minecraft.commands.Commands
+import net.minecraft.commands.SuggestionBox
+import net.minecraft.commands.arguments.PatternStringArgument
 import net.minecraft.commands.arguments.ResourceArgument
-import net.minecraft.commands.arguments.ResourceKeyArgument
 import net.minecraft.commands.arguments.ResourceOrTagArgument
-import net.minecraft.commands.arguments.ResourceOrTagKeyArgument
 import net.minecraft.commands.arguments.ResourceSelectorArgument
-import net.minecraft.commands.synchronization.SuggestionProviders
+import net.minecraft.commands.arguments.SerializableArgument
+import net.minecraft.commands.suggestions.AskServer
+import net.minecraft.commands.suggestions.CustomSuggestion
+import net.minecraft.commands.suggestions.SuggestionContext
 import net.minecraft.core.Holder
 import net.minecraft.core.HolderSet
 import net.minecraft.core.component.DataComponentExactPredicate
@@ -61,7 +61,6 @@ import net.minecraft.network.protocol.game.ClientboundRecipeBookAddPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateAdvancementsPacket
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData.DataValue
-import net.minecraft.resources.Identifier
 import net.minecraft.resources.RegistryOps
 import net.minecraft.server.dialog.ActionButton
 import net.minecraft.server.dialog.CommonButtonData
@@ -171,6 +170,7 @@ import xyz.xenondevs.nova.world.item.novaItem
 import java.util.*
 import java.util.concurrent.TimeUnit
 import java.util.function.Predicate
+import java.util.regex.Pattern
 import kotlin.jvm.optionals.getOrNull
 import com.mojang.datafixers.util.Pair as MojangPair
 import net.minecraft.world.item.ItemStack as MojangStack
@@ -196,37 +196,41 @@ internal object PacketItems : PacketListener {
     }
     
     //<editor-fold desc="command packet", defaultstate="collapsed">
-    private val commandNodeBuilder = object : ClientboundCommandsPacket.NodeBuilder<CommandSourceStack> {
+    private val commandNodeBuilder = object : ClientboundCommandsPacket.NodeBuilder<SuggestionContext> {
         
         private val AFFECTED_REGISTRY_KEYS = setOf(Registries.ITEM, Registries.BLOCK)
-        private val ASK_SERVER_ID = Identifier.withDefaultNamespace("ask_server")
-        private val EXECUTABLE_COMMAND = Command<CommandSourceStack> { 0 }
-        private val RESTRICTED_REQUIREMENT = object : Predicate<CommandSourceStack>, Commands.RestrictedMarker {
-            override fun test(source: CommandSourceStack) = true
+        private val EXECUTABLE_COMMAND = Command<SuggestionContext> { 0 }
+        private val RESTRICTED_REQUIREMENT = object : Predicate<SuggestionContext>, SuggestionBox.RestrictedMarker {
+            override fun test(source: SuggestionContext) = true
             override fun restricted() = true
         }
         
-        override fun createLiteral(id: String): ArgumentBuilder<CommandSourceStack, *> =
+        // client-side replacements for arguments that would otherwise be validated against the client's registries
+        private val RESOURCE_ARGUMENT = PatternStringArgument(Pattern.compile("""(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+"""), Optional.empty())
+        private val RESOURCE_OR_TAG_ARGUMENT = PatternStringArgument(Pattern.compile("""#?(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+"""), Optional.empty())
+        
+        override fun createLiteral(id: String): ArgumentBuilder<SuggestionContext, *> =
             LiteralArgumentBuilder.literal(id)
         
         override fun createArgument(
             id: String,
             argumentType: ArgumentType<*>,
-            suggestionId: Identifier?
-        ): ArgumentBuilder<CommandSourceStack, *> {
-            val builder: RequiredArgumentBuilder<CommandSourceStack, *> =
-                RequiredArgumentBuilder.argument(id, argumentType.toClientSideArgumentType())
-            val clientSuggestionId = if (argumentType.requiresServerSuggestions()) ASK_SERVER_ID else suggestionId
-            if (clientSuggestionId != null)
-                builder.suggests(SuggestionProviders.getProvider(clientSuggestionId))
+            suggestion: CustomSuggestion?
+        ): ArgumentBuilder<SuggestionContext, *> {
+            val argument = SerializableArgument.unwrapOrThrow(argumentType)
+            val builder: RequiredArgumentBuilder<SuggestionContext, *> =
+                RequiredArgumentBuilder.argument(id, argument.toClientSideArgument().toBrigadier())
+            val clientSuggestion = if (argument.requiresServerSuggestions()) AskServer.INSTANCE else suggestion
+            if (clientSuggestion != null)
+                builder.suggests(clientSuggestion.toBrigadier())
             return builder
         }
         
         override fun configure(
-            input: ArgumentBuilder<CommandSourceStack, *>,
+            input: ArgumentBuilder<SuggestionContext, *>,
             executable: Boolean,
             restricted: Boolean
-        ): ArgumentBuilder<CommandSourceStack, *> {
+        ): ArgumentBuilder<SuggestionContext, *> {
             if (executable)
                 input.executes(EXECUTABLE_COMMAND)
             if (restricted)
@@ -234,26 +238,24 @@ internal object PacketItems : PacketListener {
             return input
         }
         
-        private fun ArgumentType<*>.requiresServerSuggestions(): Boolean = when (this) {
-            is ResourceArgument<*> -> registryKey
-            is ResourceKeyArgument<*> -> registryKey
-            is ResourceOrTagArgument<*> -> registryKey
-            is ResourceOrTagKeyArgument<*> -> registryKey
-            is ResourceSelectorArgument<*> -> registryKey
+        private fun SerializableArgument<*>.requiresServerSuggestions(): Boolean = when (this) {
+            is ResourceArgument -> registryKey
+            is ResourceOrTagArgument -> registryKey
+            is ResourceSelectorArgument -> registryKey
             else -> return false
         } in AFFECTED_REGISTRY_KEYS
         
-        private fun ArgumentType<*>.toClientSideArgumentType(): ArgumentType<*> = when (this) {
-            is ResourceArgument<*> if registryKey in AFFECTED_REGISTRY_KEYS -> ResourceKeyArgument.key(registryKey)
-            is ResourceOrTagArgument<*> if registryKey in AFFECTED_REGISTRY_KEYS -> ResourceOrTagKeyArgument.resourceOrTagKey(registryKey)
+        private fun SerializableArgument<*>.toClientSideArgument(): SerializableArgument<*> = when (this) {
+            is ResourceArgument if registryKey in AFFECTED_REGISTRY_KEYS -> RESOURCE_ARGUMENT
+            is ResourceOrTagArgument if registryKey in AFFECTED_REGISTRY_KEYS -> RESOURCE_OR_TAG_ARGUMENT
             else -> this
         }
     }
     
     @PacketHandler
     private fun handleCommands(event: ClientboundCommandsPacketEvent) {
-        val root = event.packet.getRoot(PaperCommands.INSTANCE.buildContext, commandNodeBuilder)
-        event.packet = ClientboundCommandsPacket(root, Commands.COMMAND_NODE_INSPECTOR)
+        val root = event.packet.getRoot(commandNodeBuilder)
+        event.packet = ClientboundCommandsPacket(root, SuggestionBox.COMMAND_NODE_INSPECTOR)
     }
     //</editor-fold>
     
@@ -1019,8 +1021,10 @@ internal object PacketItems : PacketListener {
     }
     
     private fun disableClientSideTooltip(itemStack: MojangStack) {
+        val tooltipDisplay = itemStack.get(DataComponents.TOOLTIP_DISPLAY)
         itemStack.set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay(
-            itemStack.get(DataComponents.TOOLTIP_DISPLAY)?.hideTooltip == true,
+            tooltipDisplay?.splitLines ?: true,
+            tooltipDisplay?.hideTooltip == true,
             TOOLTIP_HIDDEN_DATA_COMPONENTS
         ))
     }
@@ -1066,7 +1070,7 @@ internal object PacketItems : PacketListener {
         private val hashOps = RegistryOps.create<HashCode>(HashOps.CRC32C_INSTANCE, REGISTRY_ACCESS)
         private val cache: LoadingCache<TypedDataComponent<*>, Int> = Caffeine.newBuilder()
             .expireAfterAccess(5, TimeUnit.MINUTES)
-            .build { it.encodeValue(hashOps).getOrThrow()!!.asInt() }
+            .build { it.encodeValue(hashOps).getOrThrow().asInt() }
         
         override fun apply(tdc: TypedDataComponent<*>): Int {
             return cache.get(tdc)

@@ -132,9 +132,10 @@ internal object BlockBreaking : Listener, PacketListener {
         val block = pos.toBlock(level.world)
         val clientsideState = block.clientsideBlockState
         
-        if (ticksSpent % 4 == 0 && SoundEngine.overridesSound(clientsideState.soundGroup.hitSound)) {
+        val clientsideHitSound = clientsideState.soundGroup.hitSound
+        if (ticksSpent % 4 == 0 && clientsideHitSound != null && SoundEngine.overridesSound(clientsideHitSound)) {
             val soundGroup = block.novaSoundGroup
-            block.playSound(soundGroup.hitSound, SoundCategory.BLOCKS, soundGroup.hitVolume, soundGroup.hitPitch)
+            soundGroup.hitSound?.let { block.playSound(it, SoundCategory.BLOCKS, soundGroup.hitVolume, soundGroup.hitPitch) }
         }
         
         val novaBlock = state.block as? NovaBlock

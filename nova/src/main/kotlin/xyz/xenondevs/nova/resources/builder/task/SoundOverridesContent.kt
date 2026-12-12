@@ -12,6 +12,7 @@ import xyz.xenondevs.commons.provider.Provider
 import xyz.xenondevs.nova.resources.builder.ResourcePackBuilder
 import xyz.xenondevs.nova.resources.lookup.ResourceLookups
 import xyz.xenondevs.nova.util.nmsBlockState
+import xyz.xenondevs.nova.world.block.logic.sound.SoundEngine
 import java.nio.file.Path
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.exists
@@ -39,13 +40,9 @@ class SoundOverridesContent(private val builder: ResourcePackBuilder) : PackBuil
         
         override suspend fun run() {
             val soundEvents = blockData.flatMapTo(HashSet()) {
-                val soundType = it.get().nmsBlockState.soundType
-                setOf(
-                    soundType.breakSound.location.path,
-                    soundType.hitSound.location.path,
-                    soundType.stepSound.location.path,
-                    soundType.fallSound.location.path
-                )
+                val soundSet = SoundEngine.getSoundSet(it.get().nmsBlockState)
+                listOf(soundSet.breakSound, soundSet.hitSound, soundSet.stepSound, soundSet.fallSound)
+                    .mapNotNull { sound -> sound.map { holder -> holder.value().location.path }.orElse(null) }
             }
             
             try {

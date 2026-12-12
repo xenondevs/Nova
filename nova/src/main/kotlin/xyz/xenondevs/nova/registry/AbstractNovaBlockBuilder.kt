@@ -115,14 +115,13 @@ internal abstract class AbstractNovaBlockBuilder<T : NovaBlock>(
     }
     
     protected val _properties = combinedProvider(
-        _hardness, _requiresToolForDrops, _pistonReaction, _selectLightEmission, _explosionResistance, _flammable, _mapColor, _selectSoundGroup, _noteBlockInstrument, _effectiveStateProperties
-    ) { hardness, requiresToolForDrops, pistonReaction, selectLightEmission, explosionResistance, flammable, mapColor, selectSoundGroup, noteBlockInstrument, stateProperties ->
+        _hardness, _requiresToolForDrops, _pistonReaction, _selectLightEmission, _explosionResistance, _flammable, _mapColor, _noteBlockInstrument
+    ) { hardness, requiresToolForDrops, pistonReaction, selectLightEmission, explosionResistance, flammable, mapColor, noteBlockInstrument ->
         Properties.of()
             .setId(TypedKey.create(entry.registry, entry.key).toResourceKey())
             .pushReaction(pistonReaction.nmsPushReaction)
             .explosionResistance(explosionResistance)
             .mapColor(mapColor.toNmsMapColor())
-            .sound(BlockSelectorScope(ProtoBlockState.createDefaultBlockState(entry, stateProperties)).selectSoundGroup().nmsSoundType)
             .instrument(noteBlockInstrument.nmsNoteBlockInstrument)
             .lightLevel { state ->
                 val proto = ProtoBlockState(

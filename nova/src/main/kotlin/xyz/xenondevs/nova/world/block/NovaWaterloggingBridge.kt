@@ -12,10 +12,9 @@ import net.minecraft.world.level.block.BucketPickup
 import net.minecraft.world.level.block.LiquidBlockContainer
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
-import net.minecraft.world.level.material.Fluid
 import net.minecraft.world.level.material.FluidState
 import net.minecraft.world.level.material.Fluids
-import java.util.Optional
+import java.util.*
 
 internal object NovaWaterloggingBridge : LiquidBlockContainer, BucketPickup {
     
@@ -34,8 +33,8 @@ internal object NovaWaterloggingBridge : LiquidBlockContainer, BucketPickup {
         level: BlockGetter,
         pos: BlockPos,
         state: BlockState,
-        fluid: Fluid
-    ): Boolean = fluid.isSame(Fluids.WATER) &&
+        fluidState: FluidState
+    ): Boolean = fluidState.type == Fluids.WATER &&
         isWaterloggable(state.block) &&
         state.getOptionalValue(BlockStateProperties.WATERLOGGED).orElse(true) == false
     
@@ -45,7 +44,7 @@ internal object NovaWaterloggingBridge : LiquidBlockContainer, BucketPickup {
         state: BlockState,
         fluidState: FluidState
     ): Boolean {
-        if (!canPlaceLiquid(null, level, pos, state, fluidState.type))
+        if (!canPlaceLiquid(null, level, pos, state, fluidState))
             return false
         
         if (!level.isClientSide) {

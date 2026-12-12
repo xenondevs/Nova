@@ -1,6 +1,6 @@
 package xyz.xenondevs.nova.registry
 
-import net.minecraft.resources.RegistryOps
+import net.minecraft.core.HolderGetter
 import org.bukkit.block.BlockType
 import xyz.xenondevs.commons.provider.flatten
 import xyz.xenondevs.commons.provider.mutableProvider
@@ -13,7 +13,7 @@ internal open class NovaBlockBuilderImpl(
     entry: RegistryEntry.Paper<BlockType>
 ) : AbstractNovaBlockBuilder<NovaBlock>(entry) {
     
-    override fun build(lookup: RegistryOps.RegistryInfoLookup): NovaBlock {
+    override fun build(lookup: HolderGetter.Provider): NovaBlock {
         KnownRegistryEntries.knownBlockStates[entry.key] = BlockConfiguration(
             isTileEntity = false,
             properties = effectiveStateProperties.map { BlockConfiguration.Property(it.key, it.name, it.stringValues) }

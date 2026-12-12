@@ -1,8 +1,8 @@
 package xyz.xenondevs.nova.util.advancement
 
+import io.papermc.paper.configuration.GlobalConfiguration
 import net.minecraft.advancements.AdvancementHolder
 import net.minecraft.advancements.TreeNodePosition
-import org.spigotmc.SpigotConfig
 import xyz.xenondevs.nova.util.MINECRAFT_SERVER
 
 object AdvancementLoader {
@@ -14,14 +14,14 @@ object AdvancementLoader {
         // filter advancements
         var filtered: List<AdvancementHolder> = advancements.toList()
         if (!ignoreFilters) {
-            if (SpigotConfig.disableAdvancementSaving || SpigotConfig.disabledAdvancements?.contains("*") == true)
+            val config = GlobalConfiguration.get().advancements
+            val disabledAdvancements = config.disabled
+            if (config.disableSaving || "*" in disabledAdvancements)
                 return
             
-            val disabledAdvancements = SpigotConfig.disabledAdvancements
-            if (disabledAdvancements != null)
-                filtered = advancements.filterNot {
-                    it.id.toString() in disabledAdvancements || it.id.namespace in disabledAdvancements
-                }
+            filtered = advancements.filterNot {
+                it.id.toString() in disabledAdvancements || it.id.namespace in disabledAdvancements
+            }
         }
         
         // combine with existing advancements and build tree

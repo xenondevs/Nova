@@ -2,6 +2,7 @@ package xyz.xenondevs.nova.mixin.registry.events;
 
 import com.mojang.serialization.Lifecycle;
 import io.papermc.paper.registry.data.util.Conversions;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.resources.*;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -17,7 +18,7 @@ import java.util.stream.Stream;
 abstract class ResourceManagerRegistryLoadTaskMixin<T> extends RegistryLoadTask<T> {
     
     @Unique
-    public RegistryOps.RegistryInfoLookup nova$lookup = null;
+    public HolderGetter.Provider nova$lookup = null;
     
     protected ResourceManagerRegistryLoadTaskMixin(
         RegistryDataLoader.RegistryData<T> data,

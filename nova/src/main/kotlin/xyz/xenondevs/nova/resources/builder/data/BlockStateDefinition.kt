@@ -77,6 +77,7 @@ data class BlockStateDefinition(
         val model: ResourcePath<ResourceType.Model>,
         val x: Int = 0,
         val y: Int = 0,
+        val z: Int = 0,
         @SerialName("uvlock")
         val uvLock: Boolean = false,
         val weight: Int = 1

@@ -3,6 +3,7 @@ package xyz.xenondevs.nova.world.generation
 import com.mojang.serialization.Codec
 import com.mojang.serialization.JsonOps
 import net.kyori.adventure.key.Key
+import net.minecraft.core.HolderGetter
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.RegistryOps
@@ -75,7 +76,7 @@ internal object WorldGenFileParser {
     private fun <T : Any> processFiles(
         dirName: String,
         codec: Codec<T>,
-        lookup: RegistryOps.RegistryInfoLookup,
+        lookup: HolderGetter.Provider,
         register: (Key, T) -> Unit
     ) {
         for (addon in AddonBootstrapper.addons) {

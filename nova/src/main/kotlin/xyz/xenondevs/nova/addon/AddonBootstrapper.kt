@@ -6,8 +6,8 @@ import io.papermc.paper.plugin.bootstrap.BootstrapContext
 import io.papermc.paper.plugin.bootstrap.PluginProviderContext
 import io.papermc.paper.plugin.entrypoint.LaunchEntryPointHandler
 import org.bukkit.plugin.java.JavaPlugin
+import org.geysermc.configurate.yaml.YamlConfigurationLoader
 import org.spongepowered.configurate.ConfigurationNode
-import org.spongepowered.configurate.yaml.YamlConfigurationLoader
 import xyz.xenondevs.commons.version.Version
 import xyz.xenondevs.nova.BOOTSTRAPPER
 import xyz.xenondevs.nova.util.SERVER_VERSION

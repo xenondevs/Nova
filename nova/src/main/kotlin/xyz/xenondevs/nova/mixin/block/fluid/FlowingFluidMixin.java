@@ -13,7 +13,6 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -42,7 +41,7 @@ abstract class FlowingFluidMixin {
         BlockGetter level,
         BlockPos pos,
         BlockState state,
-        Fluid newFluid,
+        FluidState newFluid,
         CallbackInfoReturnable<Boolean> cir
     ) {
         if (!(state.getBlock() instanceof NovaBlock novaBlock))

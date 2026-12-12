@@ -5,7 +5,7 @@ package xyz.xenondevs.nova.registry
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.Style
-import net.minecraft.resources.RegistryOps
+import net.minecraft.core.HolderGetter
 import net.minecraft.world.item.Item
 import org.bukkit.block.BlockType
 import org.bukkit.inventory.ItemType
@@ -188,7 +188,7 @@ internal class NovaItemBuilderImpl(
         ItemModelContent.request(entry, configureDefinition)
     }
     
-    override fun build(lookup: RegistryOps.RegistryInfoLookup): Item {
+    override fun build(lookup: HolderGetter.Provider): Item {
         return NovaItem(entry, _behaviors, _craftingRemainingItem, _isHidden, _block, _config)
     }
     

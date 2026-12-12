@@ -181,6 +181,7 @@ object ItemUtils {
             "nova" -> Registry.ITEM.firstOrNull { it.isNova && it.key.value() == name }
                 ?.createItemStack()
                 ?: throw IllegalArgumentException("Unknown Nova item: $name")
+            
             else -> CustomItemServiceManager.getItemByName(s) ?: getItemStack(Key.key(s))
         }
     }
@@ -342,6 +343,7 @@ object ItemUtils {
     
     internal fun mergeTooltipDisplay(values: List<TooltipDisplay>): TooltipDisplay {
         return TooltipDisplay(
+            values.all { it.splitLines },
             values.any { it.hideTooltip },
             values.flatMapTo(LinkedHashSet()) { it.hiddenComponents }
         )

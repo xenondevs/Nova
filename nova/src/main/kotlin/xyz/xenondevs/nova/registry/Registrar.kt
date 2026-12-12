@@ -26,7 +26,6 @@ import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement
 import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool
 import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTest
-import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTestType
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList
 import net.minecraft.world.level.levelgen.synth.NormalNoise
@@ -451,12 +450,12 @@ abstract class Registrar internal constructor() : Namespaced {
         worldgenEntry(name, Registries.LEVEL_STEM, dimension)
     
     /**
-     * Registers [ruleTestType] under [name].
+     * Registers the rule test type [codec] under [name].
      */
-    fun <T : RuleTest> registerRuleTestType(name: String, ruleTestType: RuleTestType<T>): RuleTestType<T> {
+    fun <T : RuleTest> registerRuleTestType(name: String, codec: MapCodec<T>): MapCodec<T> {
         val id = Identifier(this, name)
-        Registries.RULE_TEST[id] = ruleTestType
-        return ruleTestType
+        Registries.RULE_TEST_TYPE[id] = codec
+        return codec
     }
     
     /**
