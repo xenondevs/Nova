@@ -6,14 +6,13 @@ import io.papermc.paper.datacomponent.item.FoodProperties.food
 import io.papermc.paper.datacomponent.item.UseRemainder.useRemainder
 import io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.*
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation
-import io.papermc.paper.registry.keys.SoundEventKeys
 import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SealedClassSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import net.kyori.adventure.key.Key
 import net.minecraft.core.component.DataComponents
+import org.bukkit.Sound
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.ItemType
 import xyz.xenondevs.commons.collections.takeUnlessEmpty
@@ -27,11 +26,13 @@ import xyz.xenondevs.nova.config.entry
 import xyz.xenondevs.nova.config.optionalEntry
 import xyz.xenondevs.nova.context.Context
 import xyz.xenondevs.nova.context.intention.ItemUse
+import xyz.xenondevs.nova.registry.RegistryElementHolder
 import xyz.xenondevs.nova.registry.RegistryEntry
 import xyz.xenondevs.nova.registry.alias.PotionEffectTypeEntry
 import xyz.xenondevs.nova.registry.alias.PotionEffectTypeEntrySet
+import xyz.xenondevs.nova.registry.alias.SoundHolder
+import xyz.xenondevs.nova.registry.entries.SoundEventEntries
 import xyz.xenondevs.nova.registry.entry
-import xyz.xenondevs.nova.serialization.kotlinx.KeySerializer
 import xyz.xenondevs.nova.serialization.kotlinx.NamespacedPolymorphicSerializer
 import xyz.xenondevs.nova.util.item.takeUnlessEmpty
 import xyz.xenondevs.nova.world.InteractionResult
@@ -95,7 +96,7 @@ fun Consumable(
     remains: RegistryEntry.Paper<ItemType>? = null,
     consumeEffects: List<Consumable.ConsumeEffect> = emptyList(),
     animation: ItemUseAnimation = ItemUseAnimation.EAT,
-    sound: Key = SoundEventKeys.ENTITY_GENERIC_EAT.key(),
+    sound: RegistryElementHolder.Paper<Sound> = SoundEventEntries.ENTITY_GENERIC_EAT,
     particles: Boolean = true
 ) = ItemBehaviorFactory { _, cfg ->
     val legacyPossibleEffects = combinedProvider(
@@ -128,7 +129,7 @@ fun Consumable(
         consumeTime = cfg.entry(consumeTime, "consume_time"),
         particles = cfg.entry(particles, "particles"),
         animation = cfg.entry(animation, "animation"),
-        sound = cfg.entry(sound, "sound"),
+        sound = cfg.entry<RegistryElementHolder.Paper<Sound>>(sound, "sound"),
         
         remains = cfg.optionalEntry<RegistryEntry.Paper<ItemType>>("remains")
             .orElse(remains)
@@ -164,7 +165,7 @@ class Consumable(
     remains: Provider<ItemStack?>,
     consumeEffects: Provider<List<ConsumeEffect>>,
     animation: Provider<ItemUseAnimation>,
-    sound: Provider<Key>,
+    sound: Provider<RegistryElementHolder.Paper<Sound>>,
     particles: Provider<Boolean>
 ) : ItemBehavior {
     
@@ -206,7 +207,7 @@ class Consumable(
     /**
      * The sound that is played when consuming the item.
      */
-    val sound by sound
+    val sound: RegistryElementHolder.Paper<Sound> by sound
     
     /**
      * Whether particles are spawned when consuming the item.
@@ -230,7 +231,7 @@ class Consumable(
             consumable()
                 .consumeSeconds(consumeTime / 20f)
                 .animation(animation)
-                .sound(sound)
+                .sound(sound.get())
                 .hasConsumeParticles(particles)
                 .addEffects(consumeEffects.map(ConsumeEffect::toPaper))
                 .build()
@@ -264,7 +265,7 @@ class Consumable(
             "remains=$remains, " +
             "consumeEffects=$consumeEffects, " +
             "animation=$animation, " +
-            "sound=${sound.asString()}, " +
+            "sound=$sound, " +
             "particles=$particles" +
             ")"
     }
@@ -354,8 +355,7 @@ class Consumable(
         @Serializable
         @SerialName("minecraft:play_sound")
         data class PlaySound(
-            @Serializable(with = KeySerializer::class)
-            val sound: Key
+            val sound: SoundHolder
         ) : ConsumeEffect
         
     }
@@ -366,7 +366,7 @@ private fun Consumable.ConsumeEffect.toPaper(): PaperConsumeEffect = when (this)
     is ApplyStatusEffects -> applyStatusEffects(effects.map(Effect::toPaper), probability)
     is RemoveStatusEffects -> removeEffects(effects.toRegistryKeySet())
     is TeleportRandomly -> teleportRandomlyEffect(diameter, directionalParticles)
-    is PlaySound -> playSoundConsumeEffect(sound)
+    is PlaySound -> playSoundConsumeEffect(sound.get())
     ClearAllStatusEffects -> clearAllStatusEffects()
 }
 

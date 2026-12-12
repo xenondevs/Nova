@@ -7,9 +7,7 @@ import io.papermc.paper.datacomponent.item.BlocksAttacks
 import io.papermc.paper.datacomponent.item.blocksattacks.DamageReduction
 import io.papermc.paper.datacomponent.item.blocksattacks.ItemDamageFunction
 import io.papermc.paper.registry.set.RegistryKeySet
-import net.kyori.adventure.key.Key
 import net.minecraft.core.component.DataComponents
-import org.bukkit.Registry
 import org.bukkit.Sound
 import org.bukkit.damage.DamageType
 import org.bukkit.inventory.ItemStack
@@ -20,6 +18,7 @@ import xyz.xenondevs.nova.config.entry
 import xyz.xenondevs.nova.config.optionalEntry
 import xyz.xenondevs.nova.context.Context
 import xyz.xenondevs.nova.context.intention.ItemUse
+import xyz.xenondevs.nova.registry.RegistryElementHolder
 import xyz.xenondevs.nova.world.InteractionResult
 import xyz.xenondevs.nova.world.item.DataComponentMap
 import xyz.xenondevs.nova.world.item.buildDataComponentMapProvider
@@ -64,8 +63,8 @@ fun Shield(
     damageReductions: List<DamageReduction> = emptyList(),
     itemDamage: ItemDamageFunction = ItemDamageFunction.itemDamageFunction().build(),
     bypassedBy: RegistryKeySet<DamageType>? = null,
-    blockSound: Key? = null,
-    disableSound: Key? = null
+    blockSound: RegistryElementHolder.Paper<Sound>? = null,
+    disableSound: RegistryElementHolder.Paper<Sound>? = null
 ) = ItemBehaviorFactory { _, cfg ->
     Shield(
         cfg.entry(blockDelay, "block_delay"),
@@ -73,8 +72,8 @@ fun Shield(
         cfg.entry(damageReductions, "damage_reductions"),
         cfg.entry(itemDamage, "item_damage"),
         cfg.optionalEntry<RegistryKeySet<DamageType>>("bypassed_by").orElse(bypassedBy),
-        cfg.optionalEntry<Key>("block_sound").orElse(blockSound),
-        cfg.optionalEntry<Key>("disable_sound").orElse(disableSound)
+        cfg.optionalEntry<RegistryElementHolder.Paper<Sound>>("block_sound").orElse(blockSound),
+        cfg.optionalEntry<RegistryElementHolder.Paper<Sound>>("disable_sound").orElse(disableSound)
     )
 }
 
@@ -95,8 +94,8 @@ class Shield(
     damageReductions: Provider<List<DamageReduction>>,
     itemDamage: Provider<ItemDamageFunction>,
     bypassedBy: Provider<RegistryKeySet<DamageType>?>,
-    blockSound: Provider<Key?>,
-    disableSound: Provider<Key?>
+    blockSound: Provider<RegistryElementHolder.Paper<Sound>?>,
+    disableSound: Provider<RegistryElementHolder.Paper<Sound>?>
 ) : ItemBehavior {
     
     /**
@@ -125,26 +124,14 @@ class Shield(
     val bypassedBy: RegistryKeySet<DamageType>? by bypassedBy
     
     /**
-     * The key of the sound that is played when the shield successfully blocks an attack.
-     */
-    val blockSoundKey: Key? by blockSound
-    
-    /**
      * The sound that is played when the shield successfully blocks an attack.
      */
-    val blockSound: Sound?
-        get() = blockSoundKey?.let(Registry.SOUND_EVENT::get)
-    
-    /**
-     * The key of the sound that is played when the shield is disabled by a disabling attack.
-     */
-    val disableSoundKey: Key? by disableSound
+    val blockSound: RegistryElementHolder.Paper<Sound>? by blockSound
     
     /**
      * The sound that is played when the shield is disabled by a disabling attack.
      */
-    val disableSound: Sound?
-        get() = disableSoundKey?.let(Registry.SOUND_EVENT::get)
+    val disableSound: RegistryElementHolder.Paper<Sound>? by disableSound
     
     override val baseDataComponents: Provider<DataComponentMap> = buildDataComponentMapProvider {
         this[DataComponentTypes.BLOCKS_ATTACKS] = combinedProvider(
@@ -156,8 +143,8 @@ class Shield(
                 .damageReductions(damageReductions)
                 .itemDamage(itemDamage)
                 .bypassedBy(bypassedBy)
-                .blockSound(blockSound)
-                .disableSound(disableSound)
+                .blockSound(blockSound?.get())
+                .disableSound(disableSound?.get())
                 .build()
         }
     }

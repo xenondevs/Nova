@@ -4,12 +4,13 @@ import io.papermc.paper.registry.TypedKey
 import io.papermc.paper.registry.set.RegistryKeySet
 import io.papermc.paper.registry.tag.TagKey
 import kotlinx.serialization.modules.SerializersModuleBuilder
+import xyz.xenondevs.nova.registry.RegistryElementHolder
 import xyz.xenondevs.nova.registry.RegistryEntry
 import xyz.xenondevs.nova.registry.RegistryEntrySet
 import kotlin.reflect.KClass
 
 /**
- * Registers contextual serializers for [RegistryEntry], [RegistryEntrySet], [RegistryKeySet], [TagKey], and [TypedKey]
+ * Registers contextual serializers for [RegistryEntry], [RegistryElementHolder], [RegistryEntrySet], [RegistryKeySet], [TagKey], and [TypedKey]
  * that resolve the target registries based on the configured element serializers.
  * 
  * Note that this only works when resolving the serializer at runtime (e.g., via [kotlinx.serialization.serializer])
@@ -34,6 +35,19 @@ fun SerializersModuleBuilder.contextualRegistryElementBasedSerializers() {
     contextual(RegistryEntry.Nova::class) { serializers ->
         val serializer = serializers.single() as? NovaRegistryElementSerializer<*>
             ?: throwSerializerTypeMismatch(RegistryEntry.Paper::class, NovaRegistryElementSerializer::class, serializers.single()::class)
+        NovaRegistryEntrySerializer(serializer.registry)
+    }
+    
+    contextual(RegistryElementHolder.Paper::class) { serializers ->
+        val serializer = serializers.single() as? PaperRegistryElementSerializer<*>
+            ?: throwSerializerTypeMismatch(RegistryElementHolder.Paper::class, PaperRegistryElementSerializer::class, serializers.single()::class)
+        PaperRegistryElementHolderSerializer(serializer.registryKey, serializer.registryAccess)
+    }
+    
+    contextual(RegistryElementHolder.Nova::class) { serializers ->
+        val serializer = serializers.single() as? NovaRegistryElementSerializer<*>
+            ?: throwSerializerTypeMismatch(RegistryElementHolder.Nova::class, NovaRegistryElementSerializer::class, serializers.single()::class)
+        // all Nova registry element holders are registry entries
         NovaRegistryEntrySerializer(serializer.registry)
     }
     

@@ -4,9 +4,6 @@ package xyz.xenondevs.nova.world.item.behavior
 
 import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.datacomponent.item.Repairable
-import io.papermc.paper.registry.keys.SoundEventKeys
-import net.kyori.adventure.key.Key
-import org.bukkit.Registry
 import org.bukkit.Sound
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.ItemType
@@ -15,7 +12,10 @@ import xyz.xenondevs.commons.provider.mapNonNull
 import xyz.xenondevs.commons.provider.orElse
 import xyz.xenondevs.nova.config.entry
 import xyz.xenondevs.nova.config.optionalEntry
+import xyz.xenondevs.nova.registry.RegistryElementHolder
 import xyz.xenondevs.nova.registry.RegistryEntrySet
+import xyz.xenondevs.nova.registry.bootstrapFlatten
+import xyz.xenondevs.nova.registry.entries.SoundEventEntries
 import xyz.xenondevs.nova.world.item.DataComponentMap
 import xyz.xenondevs.nova.world.item.buildDataComponentMapProvider
 
@@ -37,12 +37,12 @@ import xyz.xenondevs.nova.world.item.buildDataComponentMapProvider
 fun Damageable(
     maxDurability: Int = 1,
     repairIngredient: RegistryEntrySet.Paper<ItemType>? = null,
-    breakSound: Key = SoundEventKeys.ENTITY_ITEM_BREAK.key()
+    breakSound: RegistryElementHolder.Paper<Sound> = SoundEventEntries.ENTITY_ITEM_BREAK
 ) = ItemBehaviorFactory { _, cfg ->
     Damageable(
         cfg.entry(maxDurability, listOf("max_durability"), listOf("durability")),
         cfg.optionalEntry<RegistryEntrySet.Paper<ItemType>>("repair_ingredient").orElse(repairIngredient),
-        cfg.entry(breakSound, "break_sound")
+        cfg.entry<RegistryElementHolder.Paper<Sound>>(breakSound, "break_sound")
     )
 }
 
@@ -58,7 +58,7 @@ fun Damageable(
 class Damageable(
     maxDurability: Provider<Int>,
     repairIngredient: Provider<RegistryEntrySet.Paper<ItemType>?>,
-    breakSound: Provider<Key>
+    breakSound: Provider<RegistryElementHolder.Paper<Sound>>
 ) : ItemBehavior {
     
     /**
@@ -72,20 +72,14 @@ class Damageable(
     val repairIngredient: RegistryEntrySet.Paper<ItemType>? by repairIngredient
     
     /**
-     * The key of the sound that is played when the item breaks.
-     */
-    val breakSoundKey: Key by breakSound
-    
-    /**
      * The sound that is played when the item breaks.
      */
-    val breakSound: Sound?
-        get() = Registry.SOUND_EVENT.get(breakSoundKey)
+    val breakSound: RegistryElementHolder.Paper<Sound> by breakSound
     
     override val baseDataComponents: Provider<DataComponentMap> = buildDataComponentMapProvider {
         this[DataComponentTypes.MAX_DAMAGE] = maxDurability
         this[DataComponentTypes.DAMAGE] = 0
-        this[DataComponentTypes.BREAK_SOUND] = breakSound
+        this[DataComponentTypes.BREAK_SOUND] = breakSound.bootstrapFlatten()
         this[DataComponentTypes.REPAIRABLE] = repairIngredient.mapNonNull { Repairable.repairable(it.toRegistryKeySet()) }
     }
     
@@ -94,7 +88,7 @@ class Damageable(
             "damage=${itemStack.getData(DataComponentTypes.DAMAGE) ?: 0}, " +
             "maxDurability=$maxDurability, " +
             "repairIngredient=$repairIngredient" +
-            "breakSound=${breakSoundKey.asString()}" +
+            "breakSound=$breakSound" +
             ")"
     }
     

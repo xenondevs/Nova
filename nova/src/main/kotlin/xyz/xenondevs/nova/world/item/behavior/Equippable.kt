@@ -5,9 +5,7 @@ package xyz.xenondevs.nova.world.item.behavior
 import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.datacomponent.item.Equippable.equippable
 import io.papermc.paper.datacomponent.item.ItemAttributeModifiers.itemAttributes
-import io.papermc.paper.registry.keys.SoundEventKeys
 import io.papermc.paper.registry.set.RegistryKeySet
-import net.kyori.adventure.key.Key
 import net.minecraft.core.component.DataComponents
 import org.bukkit.NamespacedKey
 import org.bukkit.Registry
@@ -34,8 +32,10 @@ import xyz.xenondevs.nova.config.optionalEntry
 import xyz.xenondevs.nova.context.Context
 import xyz.xenondevs.nova.context.intention.EntityInteract
 import xyz.xenondevs.nova.context.intention.ItemUse
+import xyz.xenondevs.nova.registry.RegistryElementHolder
 import xyz.xenondevs.nova.registry.RegistryEntry
 import xyz.xenondevs.nova.registry.RegistryEntrySet
+import xyz.xenondevs.nova.registry.entries.SoundEventEntries
 import xyz.xenondevs.nova.resources.builder.task.RuntimeEquipmentData
 import xyz.xenondevs.nova.util.nmsEntity
 import xyz.xenondevs.nova.util.unwrap
@@ -91,14 +91,14 @@ fun Equippable(
     armor: Double = 0.0,
     armorToughness: Double = 0.0,
     knockbackResistance: Double = 0.0,
-    equipSound: Key = SoundEventKeys.ITEM_ARMOR_EQUIP_GENERIC.key(),
+    equipSound: RegistryElementHolder.Paper<Sound> = SoundEventEntries.ITEM_ARMOR_EQUIP_GENERIC,
     allowedEntities: RegistryEntrySet.Paper<EntityType>? = null,
     dispensable: Boolean = true,
     swappable: Boolean = true,
     damageOnHurt: Boolean = true,
     equipOnInteract: Boolean = true,
     canBeSheared: Boolean = false,
-    shearingSound: Key = SoundEventKeys.ITEM_SHEARS_SNIP.key()
+    shearingSound: RegistryElementHolder.Paper<Sound> = SoundEventEntries.ITEM_SHEARS_SNIP
 ) = ItemBehaviorFactory { _, cfg ->
     Equippable(
         equipment ?: NULL_PROVIDER,
@@ -106,7 +106,7 @@ fun Equippable(
         cfg.entry(armor, "armor"),
         cfg.entry(armorToughness, "armor_toughness"),
         cfg.entry(knockbackResistance, "knockback_resistance"),
-        cfg.entry(equipSound, "equip_sound"),
+        cfg.entry<RegistryElementHolder.Paper<Sound>>(equipSound, "equip_sound"),
         cfg.optionalEntry<RegistryEntrySet.Paper<EntityType>>("allowed_entities")
             .orElse(allowedEntities)
             .mapNonNull { it.toRegistryKeySet() },
@@ -115,7 +115,7 @@ fun Equippable(
         cfg.entry(damageOnHurt, "damage_on_hurt"),
         cfg.entry(equipOnInteract, "equip_on_interact"),
         cfg.entry(canBeSheared, "can_be_sheared"),
-        cfg.entry(shearingSound, "shearing_sound")
+        cfg.entry<RegistryElementHolder.Paper<Sound>>(shearingSound, "shearing_sound")
     )
 }
 
@@ -142,14 +142,14 @@ class Equippable(
     armor: Provider<Double>,
     armorToughness: Provider<Double>,
     knockbackResistance: Provider<Double>,
-    equipSound: Provider<Key>,
+    equipSound: Provider<RegistryElementHolder.Paper<Sound>>,
     allowedEntities: Provider<RegistryKeySet<EntityType>?>,
     dispensable: Provider<Boolean>,
     swappable: Provider<Boolean>,
     damageOnHurt: Provider<Boolean>,
     equipOnInteract: Provider<Boolean>,
     canBeSheared: Provider<Boolean>,
-    shearingSound: Provider<Key>
+    shearingSound: Provider<RegistryElementHolder.Paper<Sound>>
 ) : ItemBehavior {
     
     /**
@@ -178,15 +178,9 @@ class Equippable(
     val knockbackResistance: Double by knockbackResistance
     
     /**
-     * The key of the sound that is played when the item is equipped.
-     */
-    val equipSoundKey: Key by equipSound
-    
-    /**
      * The sound that is played when the item is equipped.
      */
-    val equipSound: Sound?
-        get() = Registry.SOUND_EVENT.get(equipSoundKey)
+    val equipSound: RegistryElementHolder.Paper<Sound> by equipSound
     
     /**
      * The ids of the entities that are allowed to wear this item.
@@ -227,13 +221,7 @@ class Equippable(
     /**
      * The sound that is played when the equippable is removed by shears.
      */
-    val shearingSoundKey: Key by shearingSound
-    
-    /**
-     * The sound that is played when the equippable is removed by shears.
-     */
-    val shearingSound: Sound?
-        get() = Registry.SOUND_EVENT.get(shearingSoundKey)
+    val shearingSound: RegistryElementHolder.Paper<Sound> by shearingSound
     
     private val equipmentData: Provider<RuntimeEquipmentData?> = equipment.flatMap { it?.runtimeData ?: NULL_PROVIDER }
     
@@ -312,7 +300,7 @@ class Equippable(
                 ?.takeUnless { slot != EquipmentSlot.HEAD }
             
             equippable(slot)
-                .equipSound(equipSound)
+                .equipSound(equipSound.get())
                 .assetId(textureFrames?.getMod(tick))
                 .cameraOverlay(overlayFrames?.getMod(tick))
                 .allowedEntities(allowedEntities)

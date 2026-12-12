@@ -30,6 +30,7 @@ internal class SerializersGenerator(private val codeGenerator: CodeGenerator) {
     private val serializerSuperclasses = listOf(
         "" to ClassName(serializationPackage, "PaperRegistryElementSerializer"),
         "Entry" to ClassName(serializationPackage, "PaperRegistryEntrySerializer"),
+        "Holder" to ClassName(serializationPackage, "PaperRegistryElementHolderSerializer"),
         "EntrySet" to ClassName(serializationPackage, "PaperRegistryEntrySetSerializer"),
         "KeySet" to ClassName(serializationPackage, "RegistryKeySetSerializer"),
         "TagKey" to ClassName(serializationPackage, "TagKeySerializer"),

@@ -21,6 +21,7 @@ internal class TypeAliasesGenerator(private val codeGenerator: CodeGenerator) {
     private val serializableClass = ClassName("kotlinx.serialization", "Serializable")
     private val registryEntryPaperClass = ClassName(registryPackage, "RegistryEntry", "Paper")
     private val registryEntrySetPaperClass = ClassName(registryPackage, "RegistryEntrySet", "Paper")
+    private val registryElementHolderPaperClass = ClassName(registryPackage, "RegistryElementHolder", "Paper")
     private val registryKeySetClass = ClassName("io.papermc.paper.registry.set", "RegistryKeySet")
     private val tagKeyClass = ClassName("io.papermc.paper.registry.tag", "TagKey")
     private val typedKeyClass = ClassName("io.papermc.paper.registry", "TypedKey")
@@ -36,6 +37,7 @@ internal class TypeAliasesGenerator(private val codeGenerator: CodeGenerator) {
         // in the future, this may make sense to do with e.g. a detekt compiler plugin that could nudge
         // users towards using the serializable type alias immediately while writing code
         "Entry" to { elementType -> registryEntryPaperClass.parameterizedBy(elementType) },
+        "Holder" to { elementType -> registryElementHolderPaperClass.parameterizedBy(elementType) },
         "EntrySet" to { elementType -> registryEntrySetPaperClass.parameterizedBy(elementType) },
         "KeySet" to { elementType -> registryKeySetClass.parameterizedBy(elementType) },
         "TagKey" to { elementType -> tagKeyClass.parameterizedBy(elementType) },

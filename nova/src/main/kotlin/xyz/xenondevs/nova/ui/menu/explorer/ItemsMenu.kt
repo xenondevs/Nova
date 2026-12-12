@@ -411,6 +411,6 @@ private fun Inventory.allowOnlyEquippable(slot: EquipmentSlot) {
             ?: return@addPostUpdateHandler
         val sound = event.newItem?.getData(DataComponentTypes.EQUIPPABLE)?.equipSound()
             ?: return@addPostUpdateHandler
-        player.world.playSound(player.location, sound.asString(), SoundCategory.PLAYERS, 1f, 1f)
+        player.world.playSound(player.location, sound.location().asString(), SoundCategory.PLAYERS, 1f, 1f)
     }
 }

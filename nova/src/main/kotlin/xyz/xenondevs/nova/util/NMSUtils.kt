@@ -4,8 +4,11 @@ package xyz.xenondevs.nova.util
 
 import com.mojang.datafixers.util.Either
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation
+import io.papermc.paper.registry.PaperRegistryBuilder
+import io.papermc.paper.registry.RegistryBuilderFactory
 import io.papermc.paper.registry.RegistryKey
 import io.papermc.paper.registry.TypedKey
+import io.papermc.paper.registry.data.util.Conversions
 import io.papermc.paper.registry.set.RegistryKeySet
 import io.papermc.paper.registry.tag.Tag
 import net.kyori.adventure.key.Key
@@ -47,6 +50,7 @@ import net.minecraft.world.phys.Vec3
 import org.bukkit.Bukkit
 import org.bukkit.Chunk
 import org.bukkit.Color
+import org.bukkit.Keyed
 import org.bukkit.Location
 import org.bukkit.NamespacedKey
 import org.bukkit.World
@@ -80,6 +84,8 @@ import org.bukkit.util.Vector
 import org.joml.Vector3d
 import xyz.xenondevs.invui.util.ColorPalette
 import xyz.xenondevs.nova.addon.Addon
+import xyz.xenondevs.nova.registry.InlinedRegistryElement
+import xyz.xenondevs.nova.registry.RegistryElementHolder
 import xyz.xenondevs.nova.registry.RegistryEntry
 import xyz.xenondevs.nova.registry.RegistryEntrySet
 import xyz.xenondevs.nova.resources.ResourcePath
@@ -759,6 +765,18 @@ fun <T : Any> RegistryKeySet<*>.toHolderSet(registry: HolderGetter<T>): HolderSe
 
 fun <T : Any> RegistryEntry.Paper<*>.toHolder(registry: HolderGetter<T>): Holder.Reference<T> =
     registry.getOrThrow(ResourceKey.create(this.registry.toResourceKey(), key.toIdentifier()))
+
+fun <T : Any> RegistryElementHolder.Paper<*>.toHolder(lookup: HolderGetter.Provider): Holder<T> = when (this) {
+    is RegistryEntry.Paper -> toHolder(lookup.lookupGetterOrThrow(registry.toResourceKey()))
+    is InlinedRegistryElement.Paper -> {
+        val conversions = if (lookup.lookupForValueCopyViaBuilders() != null) Conversions(lookup) else Conversions.global()
+        @Suppress("UNCHECKED_CAST")
+        conversions.createHolderFromBuilder<T, Keyed, PaperRegistryBuilder<T, Keyed>>(
+            registry as RegistryKey<Keyed>,
+            builder as RegistryBuilderFactory<Keyed, *>.() -> Unit
+        )
+    }
+}
 
 fun <T : Any> RegistryEntrySet.Paper<*>.toHolderSet(registry: HolderGetter<T>): HolderSet<T> {
     return when (this) {

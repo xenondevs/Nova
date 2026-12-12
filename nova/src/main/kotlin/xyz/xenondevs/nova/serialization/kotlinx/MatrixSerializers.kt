@@ -12,7 +12,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.encoding.encodeStructure
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
 import org.joml.Matrix4f
 import org.joml.Matrix4fc
 import org.joml.Quaternionf
@@ -20,22 +20,15 @@ import org.joml.Quaternionfc
 import org.joml.Vector3f
 import org.joml.Vector3fc
 
-internal object Matrix4fcMultiFormatSerializer : KSerializer<Matrix4fc> {
+internal object Matrix4fcMultiFormatSerializer : JsonMultiFormatSerializer<Matrix4fc>("xyz.xenondevs.nova.Matrix4fcMultiFormat") {
     
     override val descriptor = Matrix4fcAsArraySerializer.descriptor
     
-    override fun serialize(encoder: Encoder, value: Matrix4fc) {
-        Matrix4fcAsArraySerializer.serialize(encoder, value)
-    }
+    override fun selectSerializer(value: Matrix4fc) = Matrix4fcAsArraySerializer
     
-    override fun deserialize(decoder: Decoder): Matrix4fc {
-        decoder as JsonDecoder
-        val element = decoder.decodeJsonElement()
-        val serializer = when {
-            element is JsonArray -> Matrix4fcAsArraySerializer
-            else -> Matrix4fcAsSingularValueDecompositionMultiFormatSerializer
-        }
-        return decoder.json.decodeFromJsonElement(serializer, element)
+    override fun selectDeserializer(element: JsonElement) = when (element) {
+        is JsonArray -> Matrix4fcAsArraySerializer
+        else -> Matrix4fcAsSingularValueDecompositionMultiFormatSerializer
     }
     
 }

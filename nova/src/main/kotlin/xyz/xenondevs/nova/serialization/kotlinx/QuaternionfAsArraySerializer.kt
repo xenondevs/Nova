@@ -11,26 +11,19 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.encoding.encodeStructure
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
 import org.joml.AxisAngle4f
 import org.joml.Quaternionf
 
-internal object QuaternionfMultiFormatSerializer : KSerializer<Quaternionf> {
+internal object QuaternionfMultiFormatSerializer : JsonMultiFormatSerializer<Quaternionf>("xyz.xenondevs.nova.QuaternionfMultiFormat") {
     
     override val descriptor = QuaternionfAsArraySerializer.descriptor
     
-    override fun serialize(encoder: Encoder, value: Quaternionf) {
-        QuaternionfAsArraySerializer.serialize(encoder, value)
-    }
+    override fun selectSerializer(value: Quaternionf) = QuaternionfAsArraySerializer
     
-    override fun deserialize(decoder: Decoder): Quaternionf {
-        decoder as JsonDecoder
-        val element = decoder.decodeJsonElement()
-        val serializer = when {
-            element is JsonArray -> QuaternionfAsArraySerializer
-            else -> QuaternionfAsAxisAngleSerializer
-        }
-        return decoder.json.decodeFromJsonElement(serializer, element)
+    override fun selectDeserializer(element: JsonElement) = when (element) {
+        is JsonArray -> QuaternionfAsArraySerializer
+        else -> QuaternionfAsAxisAngleSerializer
     }
     
 }
@@ -46,7 +39,7 @@ internal object QuaternionfAsArraySerializer : KSerializer<Quaternionf> {
     
     override fun deserialize(decoder: Decoder): Quaternionf {
         val arr = delegate.deserialize(decoder)
-        if (arr.size != 4) 
+        if (arr.size != 4)
             throw IllegalArgumentException("Expected array of size 4 for Quaternionf, but got ${arr.size}")
         return Quaternionf(arr[0], arr[1], arr[2], arr[3])
     }
@@ -87,11 +80,11 @@ internal object QuaternionfAsAxisAngleSerializer : KSerializer<Quaternionf> {
             }
         }
         
-        if (angle == null) 
+        if (angle == null)
             throw IllegalArgumentException("Missing angle for Quaternionf")
-        if (axis == null) 
+        if (axis == null)
             throw IllegalArgumentException("Missing axis for Quaternionf")
-        if (axis.size != 3) 
+        if (axis.size != 3)
             throw IllegalArgumentException("Expected axis array of size 3, but got ${axis.size}")
         
         val aa = AxisAngle4f(axis[0], axis[1], axis[2], angle)

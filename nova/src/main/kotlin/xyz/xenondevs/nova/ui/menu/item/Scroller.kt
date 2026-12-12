@@ -14,6 +14,7 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.BundleContents
 import net.minecraft.world.item.component.CustomData
 import net.minecraft.world.item.component.TooltipDisplay
+import org.bukkit.Sound
 import org.bukkit.craftbukkit.inventory.CraftItemStack
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.ItemType
@@ -108,7 +109,7 @@ fun scrollerItem(
             )))
             .hideTooltip(true)
             // set random component to make sure the bundle resets every time serverWindowState is updated
-            .set(DataComponentTypes.BREAK_SOUND, Key.key(Random.nextInt().toString()))
+            .set(DataComponentTypes.BREAK_SOUND, Sound.create(Key.key(Random.nextInt().toString()), null))
     }
     
     onBundleSelect {

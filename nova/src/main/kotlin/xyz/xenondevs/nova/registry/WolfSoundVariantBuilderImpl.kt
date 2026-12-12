@@ -1,15 +1,12 @@
 package xyz.xenondevs.nova.registry
 
-import net.kyori.adventure.key.Key
-import net.minecraft.core.Holder
-import net.minecraft.resources.Identifier
-import net.minecraft.resources.RegistryOps
-import net.minecraft.sounds.SoundEvent
+import net.minecraft.core.HolderGetter
 import net.minecraft.world.entity.animal.wolf.WolfSoundVariant
+import org.bukkit.Sound
 import org.bukkit.entity.Wolf
 import xyz.xenondevs.commons.provider.Provider
 import xyz.xenondevs.commons.provider.mutableProvider
-import xyz.xenondevs.nova.util.toIdentifier
+import xyz.xenondevs.nova.util.toHolder
 import java.util.*
 
 internal class WolfSoundVariantBuilderImpl(
@@ -42,13 +39,12 @@ internal class WolfSoundVariantBuilderImpl(
         this.configureBabySounds = babySounds
     }
     
-    override fun build(lookup: RegistryOps.RegistryInfoLookup): WolfSoundVariant {
-        val undefinedSound = Holder.direct(SoundEvent(Identifier.parse("nova:undefined"), Optional.empty()))
+    override fun build(lookup: HolderGetter.Provider): WolfSoundVariant {
         val adultSet = WolfSoundSetBuilder()
             .apply(configureAdultSounds ?: throw IllegalStateException("Adult sounds are not defined"))
-            .build(undefinedSound)
+            .build(lookup)
         val babySet = configureBabySounds
-            ?.let { WolfSoundSetBuilder().apply(it).build(undefinedSound) }
+            ?.let { WolfSoundSetBuilder().apply(it).build(lookup) }
             ?: adultSet
         return WolfSoundVariant(adultSet, babySet)
     }
@@ -58,71 +54,71 @@ internal class WolfSoundVariantBuilderImpl(
 @RegistryElementBuilderDsl
 class WolfSoundSetBuilder internal constructor() {
     
-    private var ambientSound: Holder<SoundEvent>? = null
-    private var deathSound: Holder<SoundEvent>? = null
-    private var growlSound: Holder<SoundEvent>? = null
-    private var hurtSound: Holder<SoundEvent>? = null
-    private var pantSound: Holder<SoundEvent>? = null
-    private var whineSound: Holder<SoundEvent>? = null
-    private var stepSound: Holder<SoundEvent>? = null
+    private var ambientSound: RegistryElementHolder.Paper<Sound>? = null
+    private var deathSound: RegistryElementHolder.Paper<Sound>? = null
+    private var growlSound: RegistryElementHolder.Paper<Sound>? = null
+    private var hurtSound: RegistryElementHolder.Paper<Sound>? = null
+    private var pantSound: RegistryElementHolder.Paper<Sound>? = null
+    private var whineSound: RegistryElementHolder.Paper<Sound>? = null
+    private var stepSound: RegistryElementHolder.Paper<Sound>? = null
     
     /**
      * Configures the sound played regularly.
      */
-    fun ambientSound(ambientSound: Key, fixedRange: Float? = null) {
-        this.ambientSound = Holder.direct(SoundEvent(ambientSound.toIdentifier(), Optional.ofNullable(fixedRange)))
+    fun ambientSound(ambientSound: RegistryElementHolder.Paper<Sound>) {
+        this.ambientSound = ambientSound
     }
     
     /**
      * Configures the sound played when the wolf dies.
      */
-    fun deathSound(deathSound: Key, fixedRange: Float? = null) {
-        this.deathSound = Holder.direct(SoundEvent(deathSound.toIdentifier(), Optional.ofNullable(fixedRange)))
+    fun deathSound(deathSound: RegistryElementHolder.Paper<Sound>) {
+        this.deathSound = deathSound
     }
     
     /**
      * Configures the sound played when the wolf growls.
      */
-    fun growlSound(growlSound: Key, fixedRange: Float? = null) {
-        this.growlSound = Holder.direct(SoundEvent(growlSound.toIdentifier(), Optional.ofNullable(fixedRange)))
+    fun growlSound(growlSound: RegistryElementHolder.Paper<Sound>) {
+        this.growlSound = growlSound
     }
     
     /**
      * Configures the sound played when the wolf gets hurt.
      */
-    fun hurtSound(hurtSound: Key, fixedRange: Float? = null) {
-        this.hurtSound = Holder.direct(SoundEvent(hurtSound.toIdentifier(), Optional.ofNullable(fixedRange)))
+    fun hurtSound(hurtSound: RegistryElementHolder.Paper<Sound>) {
+        this.hurtSound = hurtSound
     }
     
     /**
      * Configures the sound played when the wolf pants.
      */
-    fun pantSound(pantSound: Key, fixedRange: Float? = null) {
-        this.pantSound = Holder.direct(SoundEvent(pantSound.toIdentifier(), Optional.ofNullable(fixedRange)))
+    fun pantSound(pantSound: RegistryElementHolder.Paper<Sound>) {
+        this.pantSound = pantSound
     }
     
     /**
      * Configures the sound played when the wolf whines.
      */
-    fun whineSound(whineSound: Key, fixedRange: Float? = null) {
-        this.whineSound = Holder.direct(SoundEvent(whineSound.toIdentifier(), Optional.ofNullable(fixedRange)))
+    fun whineSound(whineSound: RegistryElementHolder.Paper<Sound>) {
+        this.whineSound = whineSound
     }
     
     /**
      * Configures the sound played when the wolf steps.
      */
-    fun stepSound(stepSound: Key, fixedRange: Float? = null) {
-        this.stepSound = Holder.direct(SoundEvent(stepSound.toIdentifier(), Optional.ofNullable(fixedRange)))
+    fun stepSound(stepSound: RegistryElementHolder.Paper<Sound>) {
+        this.stepSound = stepSound
     }
     
-    internal fun build(undefinedSound: Holder<SoundEvent>) = WolfSoundVariant.WolfSoundSet(
-        ambientSound ?: undefinedSound,
-        deathSound ?: undefinedSound,
-        growlSound ?: undefinedSound,
-        hurtSound ?: undefinedSound,
-        pantSound ?: undefinedSound,
-        whineSound ?: undefinedSound,
-        stepSound ?: undefinedSound,
+    internal fun build(lookup: HolderGetter.Provider) = WolfSoundVariant.WolfSoundSet(
+        Optional.ofNullable(ambientSound?.toHolder(lookup)),
+        Optional.ofNullable(deathSound?.toHolder(lookup)),
+        Optional.ofNullable(growlSound?.toHolder(lookup)),
+        Optional.ofNullable(hurtSound?.toHolder(lookup)),
+        Optional.ofNullable(pantSound?.toHolder(lookup)),
+        Optional.ofNullable(whineSound?.toHolder(lookup)),
+        Optional.ofNullable(stepSound?.toHolder(lookup)),
     )
     
 }
