@@ -24,7 +24,6 @@ import xyz.xenondevs.tessera.RenderResult
 import xyz.xenondevs.tessera.TesseraRenderer
 import xyz.xenondevs.tessera.ZipPack
 import kotlin.io.path.createParentDirectories
-import kotlin.io.path.writeBytes
 import kotlin.time.measureTime
 
 private const val SIZE = 24
@@ -38,31 +37,24 @@ private fun WailaIcon.Framing.toTessera(): RenderRequest.Framing = when (this) {
 }
 
 private fun WailaIcon.toRenderRequest(targetSize: Int): RenderRequest = when (this) {
-    is WailaIcon.Item -> RenderRequest.Item(
-        itemType.key.asString(),
-        targetSize,
-        PNG,
-        framing.toTessera(),
-        RenderRequest.FlatResolution.NATIVE
-    )
+    is WailaIcon.Item -> RenderRequest.item(itemType.key.asString(), targetSize)
+        .format(PNG)
+        .framing(framing.toTessera())
+        .nativeResolution()
     
-    is WailaIcon.BlockState -> RenderRequest.BlockState(
-        blockState.blockType.key.asString(),
-        blockState.nmsBlockState
-            .toPropertyStringMap()
-            .entries
-            .joinToString(",") { [k, v] -> "$k=$v" },
-        targetSize,
-        PNG,
-        framing.toTessera(),
-    )
+    is WailaIcon.BlockState -> RenderRequest.blockState(blockState.blockType.key.asString(), targetSize)
+        .properties(
+            blockState.nmsBlockState
+                .toPropertyStringMap()
+                .entries
+                .joinToString(",") { [k, v] -> "$k=$v" }
+        )
+        .format(PNG)
+        .framing(framing.toTessera())
     
-    is WailaIcon.Model -> RenderRequest.Model(
-        path.asString(),
-        targetSize,
-        PNG,
-        framing.toTessera(),
-    )
+    is WailaIcon.Model -> RenderRequest.model(path.asString(), targetSize)
+        .format(PNG)
+        .framing(framing.toTessera())
     
     is WailaIcon.Texture -> throw IllegalArgumentException("Texture icons are not rendered")
 }
@@ -154,31 +146,34 @@ class WailaTask(
         }
         
         val requests = renderRequests.keys.toList()
-        val results = TesseraRenderer([
+        val batch = TesseraRenderer([
             NioPack(builder.resolve("")),
             ZipPack(ResourcePackBuilder.MCASSETS_ZIP.toFile(), null)
         ]).use { it.render(requests) }
         
-        for ([request, result] in requests.zip(results)) {
-            val char = when (result) {
-                is RenderResult.Failure -> {
-                    builder.logger.error("Failed to render WAILA texture for $request: ${result.error}")
-                    continue
+        batch.use { results ->
+            for (i in requests.indices) {
+                val request = requests[i]
+                val char = when (val result = results[i]) {
+                    is RenderResult.Failure -> {
+                        builder.logger.error("Failed to render WAILA texture for $request: ${result.error}")
+                        continue
+                    }
+                    
+                    is RenderResult.Png -> {
+                        val path = ResourcePath(ResourceType.FontTexture, "nova", "waila_rendered/${textureId++}.png")
+                        result.writeTo(builder.resolve(path).apply { createParentDirectories() })
+                        addEntry(path)
+                    }
+                    
+                    is RenderResult.Pixels -> error("Requested PNG, got pixels")
+                    
+                    is RenderResult.Empty -> continue
                 }
                 
-                is RenderResult.Png -> {
-                    val path = ResourcePath(ResourceType.FontTexture, "nova", "waila_rendered/${textureId++}.png")
-                    builder.resolve(path).apply { createParentDirectories() }.writeBytes(result.png)
-                    addEntry(path)
-                }
-                
-                is RenderResult.Pixels -> error("Requested PNG, got pixels")
-                
-                is RenderResult.Empty -> continue
+                for (icon in renderRequests[request]!!)
+                    chars[icon] = char
             }
-            
-            for (icon in renderRequests[request]!!)
-                chars[icon] = char
         }
         
         return chars
