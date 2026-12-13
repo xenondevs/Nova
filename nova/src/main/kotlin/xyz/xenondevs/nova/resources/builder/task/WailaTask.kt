@@ -37,24 +37,37 @@ private fun WailaIcon.Framing.toTessera(): RenderRequest.Framing = when (this) {
 }
 
 private fun WailaIcon.toRenderRequest(targetSize: Int): RenderRequest = when (this) {
-    is WailaIcon.Item -> RenderRequest.item(itemType.key.asString(), targetSize)
-        .format(PNG)
-        .framing(framing.toTessera())
-        .nativeResolution()
+    is WailaIcon.Item -> RenderRequest.Item(
+        itemType.key.asString(),
+        targetSize,
+        targetSize,
+        PNG,
+        framing.toTessera(),
+        RenderRequest.Camera.GUI,
+        RenderRequest.FlatResolution.NATIVE
+    )
     
-    is WailaIcon.BlockState -> RenderRequest.blockState(blockState.blockType.key.asString(), targetSize)
-        .properties(
-            blockState.nmsBlockState
-                .toPropertyStringMap()
-                .entries
-                .joinToString(",") { [k, v] -> "$k=$v" }
-        )
-        .format(PNG)
-        .framing(framing.toTessera())
+    is WailaIcon.BlockState -> RenderRequest.BlockState(
+        blockState.blockType.key.asString(),
+        blockState.nmsBlockState
+            .toPropertyStringMap()
+            .entries
+            .joinToString(",") { [k, v] -> "$k=$v" },
+        targetSize,
+        targetSize,
+        PNG,
+        framing.toTessera(),
+        RenderRequest.Camera.GUI
+    )
     
-    is WailaIcon.Model -> RenderRequest.model(path.asString(), targetSize)
-        .format(PNG)
-        .framing(framing.toTessera())
+    is WailaIcon.Model -> RenderRequest.Model(
+        path.asString(),
+        targetSize,
+        targetSize,
+        PNG,
+        framing.toTessera(),
+        RenderRequest.Camera.GUI
+    )
     
     is WailaIcon.Texture -> throw IllegalArgumentException("Texture icons are not rendered")
 }
