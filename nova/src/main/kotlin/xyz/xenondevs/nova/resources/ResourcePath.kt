@@ -205,7 +205,7 @@ sealed interface ResourceType {
     
     /**
      * Block state definitions
-     * 
+     *
      * path: `blockstates/`, extension: `json`
      */
     data object BlockStateDefinition : JsonFile {
@@ -233,8 +233,8 @@ sealed interface ResourceType {
     }
     
     /**
-     * Generic textures. 
-     * 
+     * Generic textures.
+     *
      * path: `textures/`, extension: `png`
      */
     @Serializable
@@ -244,7 +244,7 @@ sealed interface ResourceType {
     
     /**
      * Entity textures.
-     * 
+     *
      * path: `textures/entity/`, extension: `png`
      */
     @Serializable
@@ -254,7 +254,7 @@ sealed interface ResourceType {
     
     /**
      * Bed entity textures.
-     * 
+     *
      * path: `textures/entity/bed/`, extension: `png`
      */
     @Serializable
@@ -264,7 +264,7 @@ sealed interface ResourceType {
     
     /**
      * Chest entity textures.
-     * 
+     *
      * path: `textures/entity/chest/`, extension: `png`
      */
     @Serializable
@@ -274,7 +274,7 @@ sealed interface ResourceType {
     
     /**
      * Shulker entity textures.
-     * 
+     *
      * path: `textures/entity/shulker/`, extension: `png`
      */
     @Serializable
@@ -284,7 +284,7 @@ sealed interface ResourceType {
     
     /**
      * Sign entity textures.
-     * 
+     *
      * path: `textures/entity/signs/`, extension: `png`
      */
     @Serializable
@@ -293,8 +293,78 @@ sealed interface ResourceType {
     }
     
     /**
+     * Painting textures.
+     *
+     * path: `textures/painting/`, extension: `png`
+     */
+    @Serializable
+    data object PaintingTexture : PngFile, HasMcMeta {
+        override val prefix = "textures/painting"
+    }
+    
+    /**
+     * Banner pattern textures.
+     *
+     * path: `textures/entity/banner/`, extension: `png`
+     */
+    @Serializable
+    data object BannerPatternTexture : PngFile {
+        override val prefix = "textures/entity/banner"
+    }
+    
+    /**
+     * Shield pattern textures.
+     *
+     * path: `textures/entity/shield/`, extension: `png`
+     */
+    @Serializable
+    data object ShieldPatternTexture : PngFile {
+        override val prefix = "textures/entity/shield"
+    }
+    
+    /**
+     * Decorated pot pattern textures.
+     *
+     * path: `textures/entity/decorated_pot/`, extension: `png`
+     */
+    @Serializable
+    data object DecoratedPotTexture : PngFile {
+        override val prefix = "textures/entity/decorated_pot"
+    }
+    
+    /**
+     * Color palette textures (e.g. for armor trim materials).
+     *
+     * path: `textures/palettes/`, extension: `png`
+     */
+    @Serializable
+    data object PaletteTexture : PngFile {
+        override val prefix = "textures/palettes"
+    }
+    
+    /**
+     * Humanoid armor trim pattern textures.
+     *
+     * path: `textures/trims/entity/humanoid/`, extension: `png`
+     */
+    @Serializable
+    data object HumanoidTrimTexture : PngFile, HasMcMeta {
+        override val prefix = "textures/trims/entity/humanoid"
+    }
+    
+    /**
+     * Humanoid leggings armor trim pattern textures.
+     *
+     * path: `textures/trims/entity/humanoid_leggings/`, extension: `png`
+     */
+    @Serializable
+    data object HumanoidLeggingsTrimTexture : PngFile, HasMcMeta {
+        override val prefix = "textures/trims/entity/humanoid_leggings"
+    }
+    
+    /**
      * Particle textures
-     * 
+     *
      * path: `textures/particle/`, extension: `png`
      */
     @Serializable
@@ -304,7 +374,7 @@ sealed interface ResourceType {
     
     /**
      * Copper golem statue textures. Assumed to contain the file extension `.png` inside [ResourcePath.path].
-     * 
+     *
      * path: `textures/`, extension: none
      */
     @Serializable
@@ -435,7 +505,7 @@ sealed interface ResourceType {
     
     /**
      * Particle definitions
-     * 
+     *
      * path: `particles/`, extension: `json`
      */
     @Serializable
@@ -445,7 +515,7 @@ sealed interface ResourceType {
     
     /**
      * Language files
-     * 
+     *
      * path: `lang/`, extension: `json`
      */
     @Serializable

@@ -39,6 +39,7 @@
     "block.vanillatileentity.CraftItemMetasMixin",
     "bossbar.tracking.ClientboundBossEventPacketMixin",
     "clientsiderewrite.ClientboundLevelChunkPacketDataMixin",
+    "clientsiderewrite.DecoratedPotBlockEntityMixin",
     "clientsiderewrite.IdMapperMixin",
     "clientsiderewrite.MappedRegistryMixin",
     "clientsiderewrite.PalettedContainerDataMixin",

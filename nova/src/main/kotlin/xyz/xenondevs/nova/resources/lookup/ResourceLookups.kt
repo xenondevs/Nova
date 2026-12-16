@@ -209,6 +209,18 @@ internal object ResourceLookups {
         by entityVariantAssetsLookup
     
     /**
+     * Lookup for resolved asset keys of data-driven registry entries.
+     */
+    val registryAssetsLookup: MutableProvider<Map<Pair<Key, Key>, Key>> =
+        resourceLookup("registry_assets_lookup", MapSerializer(PairSerializer(KeySerializer, KeySerializer), KeySerializer), emptyMap())
+    
+    /**
+     * Resolved asset keys of data-driven registry entries.
+     */
+    val registryAssets: Map<Pair<Key, Key>, Key>
+        by registryAssetsLookup
+    
+    /**
      * Lookup for sound overrides (ids of sound that were moved to the Nova namespace).
      */
     val soundOverridesLookup: MutableProvider<Set<String>> =

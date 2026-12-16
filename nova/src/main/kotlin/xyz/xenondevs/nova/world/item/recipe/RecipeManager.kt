@@ -42,7 +42,11 @@ import org.bukkit.inventory.StonecuttingRecipe as BukkitStonecuttingRecipe
 annotation class HardcodedRecipes
 
 private val ALLOW_RESULT_OVERWRITE by MAIN_CONFIG.entry<Boolean>("debug", "allow_craft_result_overwrite")
-private val ALLOWED_RECIPES = setOf(NamespacedKey("minecraft", "repair_item"), NamespacedKey("minecraft", "armor_dye"))
+private val ALLOWED_RECIPES = setOf(
+    NamespacedKey("minecraft", "repair_item"),
+    NamespacedKey("minecraft", "armor_dye"),
+    NamespacedKey("minecraft", "decorated_pot")
+)
 
 private val PREPARE_ITEM_CRAFT_EVENT_MATRIX_FIELD = ReflectionUtils.getField(PrepareItemCraftEvent::class, true, "matrix")
 

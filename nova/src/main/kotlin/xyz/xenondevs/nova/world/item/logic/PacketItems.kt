@@ -108,6 +108,7 @@ import net.minecraft.world.item.crafting.display.StonecutterRecipeDisplay
 import net.minecraft.world.item.trading.ItemCost
 import net.minecraft.world.item.trading.MerchantOffer
 import net.minecraft.world.item.trading.MerchantOffers
+import net.minecraft.world.level.block.entity.PotDecorations
 import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemType
@@ -989,7 +990,27 @@ internal object PacketItems : PacketListener {
             modified = true
         }
         
+        itemStack.get(DataComponents.POT_DECORATIONS)?.let { decorations ->
+            itemStack.set(
+                DataComponents.POT_DECORATIONS,
+                getClientSidePotDecorations(player, decorations)
+            )
+            modified = true
+        }
+        
         return modified
+    }
+    
+    fun getClientSidePotDecorations(player: Player?, decorations: PotDecorations): PotDecorations {
+        if (decorations == PotDecorations.EMPTY)
+            return PotDecorations.EMPTY
+        
+        return PotDecorations(
+            decorations.back.map { getClientSideItem(player, it) },
+            decorations.left.map { getClientSideItem(player, it) },
+            decorations.right.map { getClientSideItem(player, it) },
+            decorations.front.map { getClientSideItem(player, it) }
+        )
     }
     
     //<editor-fold desc="tooltip", defaultstate="collapsed">

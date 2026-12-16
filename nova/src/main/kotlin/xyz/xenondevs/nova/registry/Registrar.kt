@@ -1,6 +1,7 @@
 package xyz.xenondevs.nova.registry
 
 import com.mojang.serialization.MapCodec
+import io.papermc.paper.block.pot.PotPatternType
 import io.papermc.paper.registry.RegistryKey
 import io.papermc.paper.registry.tag.TagKey
 import net.kyori.adventure.key.Namespaced
@@ -29,8 +30,12 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTest
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList
 import net.minecraft.world.level.levelgen.synth.NormalNoise
+import org.bukkit.Art
+import org.bukkit.JukeboxSong
 import org.bukkit.Keyed
+import org.bukkit.MusicInstrument
 import org.bukkit.block.BlockType
+import org.bukkit.block.banner.PatternType
 import org.bukkit.block.data.BlockData
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.entity.Cat
@@ -41,6 +46,8 @@ import org.bukkit.entity.Pig
 import org.bukkit.entity.Player
 import org.bukkit.entity.Wolf
 import org.bukkit.inventory.ItemType
+import org.bukkit.inventory.meta.trim.TrimMaterial
+import org.bukkit.inventory.meta.trim.TrimPattern
 import xyz.xenondevs.nova.BOOTSTRAP_LIFECYCLE
 import xyz.xenondevs.nova.resources.builder.ResourcePackBuilder
 import xyz.xenondevs.nova.resources.builder.layout.equipment.AnimatedEquipmentLayoutBuilder
@@ -130,6 +137,20 @@ abstract class Registrar internal constructor() : Namespaced {
         RegistryLoader.enqueueNovaTag(NovaRegistries.INTERNAL_ABILITY_TYPE, tag.tagKey, configure)
     //</editor-fold>
     
+    //<editor-fold desc="armor trims">
+    /**
+     * Registers a new [TrimMaterial] under [name] after configuring it with [trimMaterial].
+     */
+    fun trimMaterial(name: String, trimMaterial: TrimMaterialBuilder.() -> Unit = {}): RegistryEntry.Paper<TrimMaterial> =
+        RegistryLoader.enqueueVanilla(RegistryKey.TRIM_MATERIAL, parseKey(name, this), ::TrimMaterialBuilderImpl, trimMaterial)
+    
+    /**
+     * Registers a new [TrimPattern] under [name] after configuring it with [trimPattern].
+     */
+    fun trimPattern(name: String, trimPattern: TrimPatternBuilder.() -> Unit = {}): RegistryEntry.Paper<TrimPattern> =
+        RegistryLoader.enqueueVanilla(RegistryKey.TRIM_PATTERN, parseKey(name, this), ::TrimPatternBuilderImpl, trimPattern)
+    //</editor-fold>
+    
     //<editor-fold desc="attachments">
     fun <T : Attachment> registerAttachmentType(name: String, constructor: (Player) -> T): RegistryEntry.Nova<AttachmentType<T>> =
         RegistryLoader.enqueueNova(NovaRegistries.INTERNAL_ATTACHMENT_TYPE, parseKey(name, this)) { AttachmentType(it, constructor) }
@@ -139,6 +160,14 @@ abstract class Registrar internal constructor() : Namespaced {
     
     fun attachmentTypeTag(tag: RegistryEntrySet.Nova.Tag<AttachmentType<*>>, configure: TagBuilder.Nova<AttachmentType<*>>.() -> Unit): RegistryEntrySet.Nova.Tag<AttachmentType<*>> =
         RegistryLoader.enqueueNovaTag(NovaRegistries.INTERNAL_ATTACHMENT_TYPE, tag.tagKey, configure)
+    //</editor-fold>
+    
+    //<editor-fold desc="banner patterns">
+    /**
+     * Registers a new [PatternType] under [name] after configuring it with [bannerPattern].
+     */
+    fun bannerPattern(name: String, bannerPattern: BannerPatternBuilder.() -> Unit = {}): RegistryEntry.Paper<PatternType> =
+        RegistryLoader.enqueueVanilla(RegistryKey.BANNER_PATTERN, parseKey(name, this), ::BannerPatternBuilderImpl, bannerPattern)
     //</editor-fold>
     
     //<editor-fold desc="blocks">
@@ -153,6 +182,14 @@ abstract class Registrar internal constructor() : Namespaced {
     
     fun blockTag(tag: RegistryEntrySet.Paper.Tag<BlockType>, configure: TagBuilder.Paper<BlockType>.() -> Unit): RegistryEntrySet.Paper.Tag<BlockType> =
         tag(tag, configure)
+    //</editor-fold>
+    
+    //<editor-fold desc="decorated pot patterns">
+    /**
+     * Registers a new [PotPatternType] under [name] after configuring it with [decoratedPotPattern].
+     */
+    fun decoratedPotPattern(name: String, decoratedPotPattern: DecoratedPotPatternBuilder.() -> Unit = {}): RegistryEntry.Paper<PotPatternType> =
+        RegistryLoader.enqueueVanilla(RegistryKey.DECORATED_POT_PATTERN, parseKey(name, this), ::DecoratedPotPatternBuilderImpl, decoratedPotPattern)
     //</editor-fold>
     
     //<editor-fold desc="enchantments">
@@ -232,6 +269,14 @@ abstract class Registrar internal constructor() : Namespaced {
         RegistryLoader.enqueueNovaTag(NovaRegistries.INTERNAL_GUI_TEXTURE, tag.tagKey, configure)
     //</editor-fold>
     
+    //<editor-fold desc="instruments">
+    /**
+     * Registers a new [MusicInstrument] under [name] after configuring it with [instrument].
+     */
+    fun instrument(name: String, instrument: InstrumentBuilder.() -> Unit): RegistryEntry.Paper<MusicInstrument> =
+        RegistryLoader.enqueueVanilla(RegistryKey.INSTRUMENT, parseKey(name, this), ::InstrumentBuilderImpl, instrument)
+    //</editor-fold>
+    
     //<editor-fold desc="item filter types">
     fun <T : ItemFilter<T>> registerItemFilterType(name: String, serializer: ItemFilterSerializer<T>): RegistryEntry.Nova<ItemFilterType<T>> =
         RegistryLoader.enqueueNova(NovaRegistries.INTERNAL_ITEM_FILTER_TYPE, parseKey(name, this)) { ItemFilterType(it, serializer) }
@@ -293,6 +338,14 @@ abstract class Registrar internal constructor() : Namespaced {
         tag(tag, configure)
     //</editor-fold>
     
+    //<editor-fold desc="jukebox songs">
+    /**
+     * Registers a new [JukeboxSong] under [name] after configuring it with [jukeboxSong].
+     */
+    fun jukeboxSong(name: String, jukeboxSong: JukeboxSongBuilder.() -> Unit): RegistryEntry.Paper<JukeboxSong> =
+        RegistryLoader.enqueueVanilla(RegistryKey.JUKEBOX_SONG, parseKey(name, this), ::JukeboxSongBuilderImpl, jukeboxSong)
+    //</editor-fold>
+    
     //<editor-fold desc="network types">
     fun <T : Network<T>> registerNetworkType(
         name: String,
@@ -310,6 +363,14 @@ abstract class Registrar internal constructor() : Namespaced {
     
     fun networkTypeTag(tag: RegistryEntrySet.Nova.Tag<NetworkType<*>>, configure: TagBuilder.Nova<NetworkType<*>>.() -> Unit): RegistryEntrySet.Nova.Tag<NetworkType<*>> =
         RegistryLoader.enqueueNovaTag(NovaRegistries.INTERNAL_NETWORK_TYPE, tag.tagKey, configure)
+    //</editor-fold>
+    
+    //<editor-fold desc="painting variants">
+    /**
+     * Registers a new [Art] under [name] after configuring it with [paintingVariant].
+     */
+    fun paintingVariant(name: String, paintingVariant: PaintingVariantBuilder.() -> Unit = {}): RegistryEntry.Paper<Art> =
+        RegistryLoader.enqueueVanilla(RegistryKey.PAINTING_VARIANT, parseKey(name, this), ::PaintingVariantBuilderImpl, paintingVariant)
     //</editor-fold>
     
     //<editor-fold desc="recipe types">

@@ -26,7 +26,7 @@ import xyz.xenondevs.nova.resources.builder.layout.entity.EntityVariantLayout
 import xyz.xenondevs.nova.resources.builder.layout.entity.EntityVariantLayoutBuilder
 import xyz.xenondevs.nova.resources.builder.layout.entity.SimpleEntityVariantLayoutBuilder
 import xyz.xenondevs.nova.resources.builder.layout.entity.WolfEntityVariantLayoutBuilder
-import xyz.xenondevs.nova.resources.builder.task.EntityVariantTask
+import xyz.xenondevs.nova.resources.builder.task.RegistryAssetTask
 import xyz.xenondevs.nova.resources.lookup.ResourceLookups
 import xyz.xenondevs.nova.util.toIdentifier
 
@@ -54,7 +54,7 @@ internal abstract class AbstractEntityVariantBuilder<T : Keyed, NMS : Any, L : E
     
     override fun texture(modelType: M, texture: LB.() -> Unit) {
         this.modelType = modelType
-        EntityVariantTask.queueVariantAssetGeneration(registryKey.key(), id.key()) {
+        RegistryAssetTask.queueEntityVariant(registryKey.key(), id.key()) {
             makeLayoutBuilder(id.key().namespace(), it)
                 .apply(texture)
                 .build()
