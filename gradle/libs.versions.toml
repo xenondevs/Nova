@@ -11,7 +11,7 @@ kotlin = "2.4.21"
 ksp = "2.3.14"
 kotlinx-coroutines = "1.11.0"
 ktor = "3.6.1"
-paper = "26.4.build.+"
+paper = "26.4.1.build.+"
 xenondevs-commons = "1.38"
 
 [libraries]
